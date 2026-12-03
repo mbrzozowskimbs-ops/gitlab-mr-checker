@@ -155,9 +155,10 @@ wersję niepubliczną (kanał `unlisted`), więc dodatek nie pojawia się na pub
 Takie wersje przechodzą tylko automatyczną weryfikację, dlatego workflow czeka na podpis
 (maksymalnie 60 minut) i pobiera podpisany plik. Następnie tworzy GitHub Release oraz tag
 `vX.Y.Z` wskazujący dokładnie commit uruchomienia i dołącza do wydania
-`gitlab-mr-checker-X.Y.Z-firefox.zip` oraz podpisany `gitlab-mr-checker-X.Y.Z-firefox.xpi`.
+`gitlab-mr-checker-X.Y.Z-firefox.zip`, podpisany `gitlab-mr-checker-X.Y.Z-firefox.xpi`
+oraz `updates.json` wskazujący na podpisany XPI.
 Wersji już obecnej w AMO workflow nie przesyła ponownie. Jeśli jej GitHub Release
-nie istnieje albo nie ma ZIP-a i XPI, workflow kończy się sukcesem z ostrzeżeniem
+nie istnieje albo brakuje ZIP-a, XPI lub `updates.json`, workflow kończy się sukcesem z ostrzeżeniem
 o niedokończonym wydaniu; dokończ je według poniższych kroków.
 
 W ustawieniach repozytorium GitHub dodaj sekrety Actions `AMO_JWT_ISSUER`
@@ -174,18 +175,23 @@ trafiać do niej wyłącznie przez PR: workflow reaguje na każdy push do `main`
 Odzyskiwanie po błędzie:
 
 - Zawiodło tworzenie GitHub Release: wybierz w GitHub Actions **Re-run failed jobs**.
-  Zadanie użyje ZIP-a i XPI zapisanych jako artefakt workflow.
+  Zadanie użyje ZIP-a, XPI i `updates.json` zapisanych jako artefakty workflow.
 - Zawiodło podpisanie po przesłaniu wersji (np. limit 60 minut, gdy AMO skieruje wersję
-  do ręcznej weryfikacji): nie ponawiaj, bo AMO odrzuci ten sam numer. ZIP jest zapisany
-  jako artefakt `firefox-package` tego uruchomienia jeszcze przed wysłaniem do AMO.
+  do ręcznej weryfikacji): nie ponawiaj, bo AMO odrzuci ten sam numer. Pobierz ZIP i
+  `updates.json` z artefaktu `firefox-package` tego uruchomienia.
   Po podpisaniu pobierz XPI z panelu AMO i utwórz wydanie ręcznie, np.:
 
 ```sh
-gh release create v1.6.0 gitlab-mr-checker-1.6.0-firefox.zip gitlab-mr-checker-1.6.0-firefox.xpi --target <commit>
+gh release create v1.6.0 gitlab-mr-checker-1.6.0-firefox.zip gitlab-mr-checker-1.6.0-firefox.xpi updates.json --target <commit>
 ```
 
-Manifest nie ma `gecko.update_url`, więc Firefox nie aktualizuje sam dodatku zainstalowanego
-z XPI. Nową wersję zainstaluj ręcznie, pobierając plik XPI z nowego GitHub Release.
+Jeśli wydanie już istnieje, dołącz brakujące pliki poleceniem `gh release upload v1.6.0 <pliki>`.
+Użyj plików z uruchomienia dla commita wskazywanego przez ten tag.
+
+Firefox sprawdza aktualizacje przez `gecko.update_url`, który wskazuje na
+`releases/latest/download/updates.json`. Jeśli zainstalowana wersja nie ma tego ustawienia,
+zainstaluj raz ręcznie podpisany XPI z najnowszego GitHub Release. Przy kolejnym wydaniu
+sprawdź aktualizację w `about:addons` → ⚙ → „Sprawdź dostępność aktualizacji”.
 
 Każda wersja musi mieć numer wyższy niż poprzednia wersja w AMO. Publikacja paczki
 Chrome i przesyłanie do Chrome Web Store nie są częścią tego workflow.

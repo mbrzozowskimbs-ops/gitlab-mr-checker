@@ -68,13 +68,16 @@ jobs:
           node scripts/build.cjs firefox
           mkdir -p target
           (cd dist/firefox && zip -qr "../../target/gitlab-mr-checker-$VERSION-firefox.zip" .)
+          node scripts/update-manifest.cjs > target/updates.json
 
       # Stored before contacting AMO, so a failed signing still leaves the ZIP for manual recovery.
       - name: Store Firefox package
         uses: actions/upload-artifact@v4
         with:
           name: firefox-package
-          path: target/gitlab-mr-checker-*-firefox.zip
+          path: |
+            target/gitlab-mr-checker-*-firefox.zip
+            target/updates.json
           if-no-files-found: error
 
       # Unlisted versions get only automated review, so waiting for the signed XPI usually takes minutes.
@@ -117,7 +120,8 @@ jobs:
           GH_REPO: ${{ github.repository }}
           VERSION: ${{ needs.check.outputs.version }}
         run: |
-          files=("target/gitlab-mr-checker-$VERSION-firefox.zip" "target/gitlab-mr-checker-$VERSION-firefox.xpi")
+          package="target/gitlab-mr-checker-$VERSION-firefox"
+          files=("$package.zip" "$package.xpi" target/updates.json)
           if gh release view "v$VERSION" > /dev/null 2>&1; then
             gh release upload "v$VERSION" "${files[@]}" --clobber
           else
