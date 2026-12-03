@@ -30,8 +30,11 @@ async function prepareRelease({ version, addonId, amoCredentials, repository, gi
   });
   if (response.status === 404) return { version, state: 'incomplete' };
   if (!response.ok) throw new Error(`GitHub Release v${version}: HTTP ${response.status}`);
-  const assets = new Set((await response.json()).assets.map(asset => asset.name));
-  const complete = ['zip', 'xpi'].every(extension => assets.has(`gitlab-mr-checker-${version}-firefox.${extension}`));
+  const { assets } = await response.json();
+  const assetNames = new Set(assets.map(asset => asset.name));
+  const packageName = `gitlab-mr-checker-${version}-firefox`;
+  const complete = [`${packageName}.zip`, `${packageName}.xpi`, 'updates.json']
+    .every(name => assetNames.has(name));
   return { version, state: complete ? 'released' : 'incomplete' };
 }
 
@@ -50,7 +53,7 @@ if (require.main === module) {
     appendFileSync(process.env.GITHUB_OUTPUT, `version=${version}\npublish=${state === 'new'}\n`);
     if (state === 'incomplete') {
       console.log(`::warning::Wersja ${version} jest już w AMO, ale GitHub Release v${version} nie istnieje ` +
-        'albo nie ma ZIP-a i XPI. Dokończ wydanie według README (Automatyczne wydania) albo podbij wersję.');
+        'albo brakuje ZIP-a, XPI lub updates.json. Dokończ wydanie według README (Automatyczne wydania) albo podbij wersję.');
     } else {
       console.log(`${version}: ${state === 'new' ? 'nowe wydanie' : 'już wydana'}`);
     }

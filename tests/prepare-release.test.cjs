@@ -1,14 +1,17 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { createHmac } = require('node:crypto');
+const { execFileSync } = require('node:child_process');
 const { prepareRelease, amoJwt } = require('../scripts/prepare-release.cjs');
+const firefox = require('../browsers/firefox/manifest.json');
 
 const options = {
   version: '1.6.0', addonId: 'checker@example.invalid',
   amoCredentials: { issuer: 'user:1:2', secret: 'amo-secret' },
   repository: 'example/checker', githubToken: 'test-token',
 };
-const assets = ['zip', 'xpi'].map(extension => ({ name: `gitlab-mr-checker-1.6.0-firefox.${extension}` }));
+const assets = ['gitlab-mr-checker-1.6.0-firefox.zip', 'gitlab-mr-checker-1.6.0-firefox.xpi', 'updates.json']
+  .map(name => ({ name }));
 
 function fetchStub({ amo, github = () => assert.fail('no GitHub lookup expected') }) {
   const requests = [];
@@ -28,7 +31,7 @@ test('version missing in AMO requests publication with an authenticated lookup',
   assert.match(stub.requests[0].init.headers.Authorization, /^JWT [\w-]+\.[\w-]+\.[\w-]+$/);
 });
 
-test('version in AMO with ZIP and XPI in its GitHub Release is released', async () => {
+test('version in AMO with ZIP, XPI and updates.json in its GitHub Release is released', async () => {
   const stub = fetchStub({ amo: () => Response.json({}), github: () => Response.json({ assets }) });
   assert.deepEqual(await prepareRelease({ ...options, fetchImpl: stub.fetchImpl }), { version: '1.6.0', state: 'released' });
   assert.match(stub.requests[1].url, /example\/checker\/releases\/tags\/v1\.6\.0$/);
@@ -36,10 +39,31 @@ test('version in AMO with ZIP and XPI in its GitHub Release is released', async 
 
 test('version in AMO without a finished GitHub Release needs completion, not resubmission', async () => {
   for (const github of [() => new Response('', { status: 404 }), () => Response.json({ assets: [] }),
-    () => Response.json({ assets: assets.slice(0, 1) })]) {
+    ...assets.map(missing => () => Response.json({ assets: assets.filter(asset => asset !== missing) }))]) {
     const stub = fetchStub({ amo: () => Response.json({}), github });
     assert.equal((await prepareRelease({ ...options, fetchImpl: stub.fetchImpl })).state, 'incomplete');
   }
+});
+
+test('Firefox update manifest points to the signed XPI for the packaged add-on ID and version', () => {
+  const repository = 'mbrzozowskimbs-ops/gitlab-mr-checker';
+  const { id, update_url: updateUrl } = firefox.browser_specific_settings.gecko;
+  const { version } = firefox;
+  assert.equal(updateUrl, `https://github.com/${repository}/releases/latest/download/updates.json`);
+  const output = execFileSync(process.execPath, [require.resolve('../scripts/update-manifest.cjs')], {
+    env: { ...process.env, GITHUB_REPOSITORY: repository },
+    encoding: 'utf8',
+  });
+  assert.deepEqual(JSON.parse(output), {
+    addons: {
+      [id]: {
+        updates: [{
+          version,
+          update_link: `https://github.com/${repository}/releases/download/v${version}/gitlab-mr-checker-${version}-firefox.xpi`,
+        }],
+      },
+    },
+  });
 });
 
 test('rejects malformed versions before any publication', async () => {
