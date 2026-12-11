@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
-      state: ${{ steps.version.outputs.state }}
+      publish: ${{ steps.version.outputs.publish }}
       chrome_zip: ${{ steps.version.outputs.chrome_zip }}
     steps:
       - name: Check out source
@@ -41,7 +41,7 @@ jobs:
 
   sign:
     needs: check
-    if: needs.check.outputs.state == 'new'
+    if: needs.check.outputs.publish == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 75
     env:
@@ -114,6 +114,8 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -133,88 +135,3 @@ jobs:
           GH_REPO: ${{ github.repository }}
           VERSION: ${{ needs.check.outputs.version }}
         run: node scripts/publish-release.cjs
-
-  build-chrome-repair:
-    needs: check
-    if: needs.check.outputs.state == 'repair-chrome'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    outputs:
-      commit: ${{ steps.checkout.outputs.commit }}
-      artifact_id: ${{ steps.archive.outputs.artifact-id }}
-    env:
-      VERSION: ${{ needs.check.outputs.version }}
-      CHROME_ZIP: ${{ needs.check.outputs.chrome_zip }}
-    steps:
-      - name: Check out release tag
-        id: checkout
-        uses: actions/checkout@v4
-        with:
-          ref: refs/tags/v${{ needs.check.outputs.version }}
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Verify release tag belongs to main history
-        run: |
-          if ! git merge-base --is-ancestor HEAD "$GITHUB_SHA"; then
-            echo "Commit taga v$VERSION nie należy do historii main."
-            exit 1
-          fi
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-
-      - name: Build Chrome package from release tag
-        run: |
-          node scripts/build.cjs chrome
-          if [ "$(node -p 'require("./dist/chrome/manifest.json").version')" != "$VERSION" ]; then
-            echo "Manifest Chromium z taga v$VERSION ma inną wersję."
-            exit 1
-          fi
-          mkdir -p target
-          (cd dist/chrome && zip -qr "../../target/$CHROME_ZIP" .)
-
-      - name: Store Chrome repair package
-        id: archive
-        uses: actions/upload-artifact@v4
-        with:
-          name: chrome-repair-${{ github.run_attempt }}
-          path: target/${{ env.CHROME_ZIP }}
-          if-no-files-found: error
-
-  repair-chrome:
-    needs: [check, build-chrome-repair]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    env:
-      VERSION: ${{ needs.check.outputs.version }}
-      CHROME_ZIP: ${{ needs.check.outputs.chrome_zip }}
-    steps:
-      - name: Download Chrome repair package
-        uses: actions/download-artifact@v4
-        with:
-          artifact-ids: ${{ needs.build-chrome-repair.outputs.artifact_id }}
-          merge-multiple: true
-          path: target
-
-      - name: Restore Chrome package in GitHub Release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          BUILD_COMMIT: ${{ needs.build-chrome-repair.outputs.commit }}
-        run: |
-          skip_upload=$(gh api "repos/{owner}/{repo}/releases/tags/v$VERSION" \
-            --jq ".draft or any(.assets[]; .name == \"$CHROME_ZIP\" and .state == \"uploaded\" and .size > 0)")
-          if [ "$skip_upload" != false ]; then
-            exit 0
-          fi
-          tag_commit=$(gh api "repos/{owner}/{repo}/commits/tags/v$VERSION" --jq '.sha')
-          if [ -z "$BUILD_COMMIT" ] || [ "$tag_commit" != "$BUILD_COMMIT" ]; then
-            echo "Tag v$VERSION wskazuje inny commit niż commit zbudowanej paczki."
-            exit 1
-          fi
-          gh release upload "v$VERSION" "target/$CHROME_ZIP" --clobber

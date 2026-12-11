@@ -40,7 +40,7 @@ test('version in AMO with all Firefox and Chrome assets in its GitHub Release is
 
 test('version in AMO without a finished GitHub Release needs completion, not resubmission', async () => {
   for (const github of [() => new Response('', { status: 404 }), () => Response.json({ assets: [] }),
-    () => Response.json({ draft: true, assets: firefoxAssets }),
+    () => Response.json({ draft: true, assets }),
     ...firefoxAssets.map(missing => () => Response.json({ assets: assets.filter(asset => asset !== missing) })),
     () => Response.json({ assets: firefoxAssets.filter(asset => asset.name !== firefoxZip) })]) {
     const stub = fetchStub({ amo: () => Response.json({}), github });
@@ -50,11 +50,13 @@ test('version in AMO without a finished GitHub Release needs completion, not res
   }
 });
 
-test('a published release missing only the Chrome ZIP allows repair without AMO resubmission', async () => {
-  const stub = fetchStub({ amo: () => Response.json({}), github: () => Response.json({ assets: firefoxAssets }) });
-  assert.deepEqual(await prepareRelease({ ...options, fetchImpl: stub.fetchImpl }), {
-    version: options.version, state: 'repair-chrome',
-  });
+test('a missing Chrome ZIP leaves both drafts and published releases incomplete', async () => {
+  for (const draft of [true, false]) {
+    const stub = fetchStub({ amo: () => Response.json({}), github: () => Response.json({ draft, assets: firefoxAssets }) });
+    assert.deepEqual(await prepareRelease({ ...options, fetchImpl: stub.fetchImpl }), {
+      version: options.version, state: 'incomplete',
+    });
+  }
 });
 
 test('a named but unfinished or empty release asset needs completion', async () => {
@@ -63,7 +65,7 @@ test('a named but unfinished or empty release asset needs completion', async () 
       const releaseAssets = assets.map(item => item === asset ? invalid : item);
       const stub = fetchStub({ amo: () => Response.json({}), github: () => Response.json({ assets: releaseAssets }) });
       assert.deepEqual(await prepareRelease({ ...options, fetchImpl: stub.fetchImpl }), {
-        version: options.version, state: asset.name === chromeZip ? 'repair-chrome' : 'incomplete',
+        version: options.version, state: 'incomplete',
       }, asset.name);
     }
   }

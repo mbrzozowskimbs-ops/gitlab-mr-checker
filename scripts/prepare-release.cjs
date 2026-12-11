@@ -30,13 +30,8 @@ async function prepareRelease({ version, addonId, amoCredentials, repository, gi
   if (response.status === 404) return { version, state: 'incomplete' };
   if (!response.ok) throw new Error(`GitHub Release v${version}: HTTP ${response.status}`);
   const { draft, assets } = await response.json();
-  if (draft) return { version, state: 'incomplete' };
-  const missing = missingReleaseAssets(version, assets);
-  if (!missing.length) return { version, state: 'released' };
-  if (missing.length === 1 && missing[0] === chromeZipName(version)) {
-    return { version, state: 'repair-chrome' };
-  }
-  return { version, state: 'incomplete' };
+  const complete = !draft && missingReleaseAssets(version, assets).length === 0;
+  return { version, state: complete ? 'released' : 'incomplete' };
 }
 
 module.exports = { prepareRelease, amoJwt };
@@ -51,10 +46,8 @@ if (require.main === module) {
     repository: process.env.GITHUB_REPOSITORY,
     githubToken: process.env.GH_TOKEN,
   }).then(({ version, state }) => {
-    appendFileSync(process.env.GITHUB_OUTPUT, `version=${version}\nstate=${state}\nchrome_zip=${chromeZipName(version)}\n`);
-    if (state === 'repair-chrome') {
-      console.log(`::warning::GitHub Release v${version} wymaga uzupełnienia paczki Chromium. Workflow zbuduje ją z taga wydania.`);
-    } else if (state === 'incomplete') {
+    appendFileSync(process.env.GITHUB_OUTPUT, `version=${version}\npublish=${state === 'new'}\nchrome_zip=${chromeZipName(version)}\n`);
+    if (state === 'incomplete') {
       console.log(`::warning::Wersja ${version} jest już w AMO, ale GitHub Release v${version} nie istnieje ` +
         'lub jest niekompletne. Dokończ wydanie według README (Automatyczne wydania) albo podbij wersję.');
     } else {

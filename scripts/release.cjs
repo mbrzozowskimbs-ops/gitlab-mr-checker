@@ -14,10 +14,14 @@ function chromeZipName(version) {
   return `gitlab-mr-checker-${version}-chrome.zip`;
 }
 
-function missingReleaseAssets(version, assets) {
+function releaseAssetNames(version) {
   const { zip, xpi } = archiveNames(version);
+  return [zip, xpi, updateManifestName, chromeZipName(version)];
+}
+
+function missingReleaseAssets(version, assets) {
   const uploaded = new Set(assets.filter(asset => asset.state === 'uploaded' && asset.size > 0).map(asset => asset.name));
-  return [zip, xpi, updateManifestName, chromeZipName(version)].filter(name => !uploaded.has(name));
+  return releaseAssetNames(version).filter(name => !uploaded.has(name));
 }
 
 function firefoxReleaseUrl(repository) {
@@ -36,5 +40,6 @@ function firefoxUpdateXpiUrl(repository, version) {
 }
 
 module.exports = {
-  assertFirefoxVersion, firefoxVersionPattern, chromeZipName, missingReleaseAssets, firefoxUpdateManifestUrl, firefoxUpdateXpiUrl,
+  assertFirefoxVersion, firefoxVersionPattern, chromeZipName, releaseAssetNames, missingReleaseAssets,
+  firefoxUpdateManifestUrl, firefoxUpdateXpiUrl,
 };

@@ -36,7 +36,7 @@ Stałą instalację opisuje sekcja [Pakowanie i podpisywanie](#pakowanie-i-podpi
 
 ### Chrome, Brave i inne przeglądarki Chromium
 
-1. Pobierz `gitlab-mr-checker-X.Y.Z-chrome.zip` z [GitHub Releases](https://github.com/mbrzozowskimbs-ops/gitlab-mr-checker/releases)
+1. Pobierz `gitlab-mr-checker-X.Y.Z-chrome.zip` z [GitHub Releases](../../releases)
    i rozpakuj do katalogu, który zachowasz do kolejnych aktualizacji.
 2. Otwórz `chrome://extensions` w Chrome lub `brave://extensions` w Brave.
 3. Włącz „Tryb dewelopera” (Developer mode).
@@ -155,9 +155,8 @@ Firefoxie wymagany jest podpis Mozilli. Paczkę można zgłosić jako niepublicz
 (unlisted) przez [panel deweloperski Mozilla Add-ons](https://addons.mozilla.org/developers/).
 Zmiana rozszerzenia archiwum ZIP na `.xpi` nie zastępuje podpisu.
 
-W przeglądarkach Chromium instalacja bez trybu dewelopera wymaga publikacji w Chrome Web Store
-(także jako niepubliczna); do sklepu przesyła się archiwum `-chrome.zip`, które sklep sam podpisuje.
-Brave i inne przeglądarki Chromium instalują dodatek stamtąd bez osobnej publikacji.
+W Chrome i Brave dodatek można też instalować z Chrome Web Store. Przy ewentualnej
+publikacji postępuj według [instrukcji dla Chromium](browsers/chrome/README.md).
 
 ### Automatyczne wydania
 
@@ -175,10 +174,8 @@ Takie wersje przechodzą tylko automatyczną weryfikację, dlatego workflow czek
 `updates.json` wskazujący na podpisany XPI oraz `gitlab-mr-checker-X.Y.Z-chrome.zip`.
 Wersji już obecnej w AMO workflow nie przesyła ponownie. Jeśli jej GitHub Release
 jest nieopublikowane lub brakuje któregoś z czterech poprawnie przesłanych plików,
-workflow zgłasza ostrzeżenie o niedokończonym wydaniu. Jeśli w opublikowanym wydaniu
-brakuje tylko poprawnego ZIP-a dla Chromium, workflow sprawdza, czy tag wskazuje
-commit z historii `main`, i buduje z niego paczkę. Osobne zadanie sprawdza, czy tag
-nadal wskazuje ten commit, i dołącza ZIP bez ponownego podpisywania Firefoksa.
+workflow zgłasza ostrzeżenie o niedokończonym wydaniu. Uzupełnianie opublikowanego
+wydania opisuje poniższa procedura ręczna.
 
 W ustawieniach repozytorium GitHub dodaj sekrety Actions `AMO_JWT_ISSUER`
 i `AMO_JWT_SECRET` z [poświadczeń API AMO](https://addons.mozilla.org/developers/addon/api/key/).
@@ -197,10 +194,9 @@ Odzyskiwanie po błędzie:
   Zadanie użyje zapisanych artefaktów, dołączy brakujące pliki (w tym ZIP dla Chromium)
   i opublikuje wcześniej zapisany szkic, jeśli taki istnieje.
   Przy publikacji porówna numery wydań, aby zachować `latest` przy wyższej opublikowanej wersji.
-- W opublikowanym wydaniu dla bieżącej wersji brakuje tylko ZIP-a dla Chromium:
-  wybierz **Re-run all jobs** dla uruchomienia workflow obejmującego automatyczne
-  uzupełnianie ZIP-a. Kontrola ponownie sprawdzi wydanie, a jeśli ZIP nadal wymaga
-  uzupełnienia, zadania `build-chrome-repair` i `repair-chrome` zbudują go i dołączą.
+  Zaczekaj na zakończenie ponowienia przed ręczną edycją lub publikacją tego szkicu.
+- W opublikowanym wydaniu brakuje pliku, np. ZIP-a dla Chromium: uzupełnij go ręcznie
+  zgodnie z poniższą instrukcją, używając artefaktu odpowiadającego tagowi wydania.
 - Zawiodło podpisanie po przesłaniu wersji (np. limit 60 minut, gdy AMO skieruje wersję
   do ręcznej weryfikacji): nie ponawiaj, bo AMO odrzuci ten sam numer. Pobierz oba ZIP-y
   i `updates.json` z artefaktu `release-packages` tego uruchomienia.
