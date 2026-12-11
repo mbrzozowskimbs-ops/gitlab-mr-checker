@@ -155,10 +155,11 @@ wersję niepubliczną (kanał `unlisted`), więc dodatek nie pojawia się na pub
 Takie wersje przechodzą tylko automatyczną weryfikację, dlatego workflow czeka na podpis
 (maksymalnie 60 minut) i pobiera podpisany plik. Następnie tworzy GitHub Release oraz tag
 `vX.Y.Z` wskazujący dokładnie commit uruchomienia i dołącza do wydania
-`gitlab-mr-checker-X.Y.Z-firefox.zip` oraz podpisany `gitlab-mr-checker-X.Y.Z-firefox.xpi`.
+`gitlab-mr-checker-X.Y.Z-firefox.zip`, podpisany `gitlab-mr-checker-X.Y.Z-firefox.xpi`
+oraz `updates.json` wskazujący na podpisany XPI.
 Wersji już obecnej w AMO workflow nie przesyła ponownie. Jeśli jej GitHub Release
-nie istnieje albo nie ma ZIP-a i XPI, workflow kończy się sukcesem z ostrzeżeniem
-o niedokończonym wydaniu; dokończ je według poniższych kroków.
+jest nieopublikowane lub brakuje poprawnie przesłanego ZIP-a, XPI lub `updates.json`,
+workflow zgłasza ostrzeżenie o niedokończonym wydaniu.
 
 W ustawieniach repozytorium GitHub dodaj sekrety Actions `AMO_JWT_ISSUER`
 i `AMO_JWT_SECRET` z [poświadczeń API AMO](https://addons.mozilla.org/developers/addon/api/key/).
@@ -174,18 +175,35 @@ trafiać do niej wyłącznie przez PR: workflow reaguje na każdy push do `main`
 Odzyskiwanie po błędzie:
 
 - Zawiodło tworzenie GitHub Release: wybierz w GitHub Actions **Re-run failed jobs**.
-  Zadanie użyje ZIP-a i XPI zapisanych jako artefakt workflow.
+  Zadanie użyje zapisanych artefaktów i opublikuje także wcześniej zapisany szkic.
+  Przy publikacji porówna numery wydań, aby zachować `latest` przy wyższej opublikowanej wersji.
 - Zawiodło podpisanie po przesłaniu wersji (np. limit 60 minut, gdy AMO skieruje wersję
-  do ręcznej weryfikacji): nie ponawiaj, bo AMO odrzuci ten sam numer. ZIP jest zapisany
-  jako artefakt `firefox-package` tego uruchomienia jeszcze przed wysłaniem do AMO.
-  Po podpisaniu pobierz XPI z panelu AMO i utwórz wydanie ręcznie, np.:
+  do ręcznej weryfikacji): nie ponawiaj, bo AMO odrzuci ten sam numer. Pobierz ZIP i
+  `updates.json` z artefaktu `firefox-package` tego uruchomienia.
+  Po podpisaniu pobierz XPI z panelu AMO i nadaj mu nazwę `gitlab-mr-checker-X.Y.Z-firefox.xpi`.
+
+Przy ręcznym tworzeniu wydania ustaw `COMMIT_SHA` na pełny SHA commita danego uruchomienia.
+Przy tworzeniu wydania lub publikowaniu szkicu użyj `--latest=true`, jeśli odzyskiwana wersja
+ma najwyższy numer. Jeśli opublikowano już wyższą wersję, użyj `--latest=false`, aby Firefox
+nadal pobierał jej manifest aktualizacji.
 
 ```sh
-gh release create v1.6.0 gitlab-mr-checker-1.6.0-firefox.zip gitlab-mr-checker-1.6.0-firefox.xpi --target <commit>
+gh release create v1.6.0 gitlab-mr-checker-1.6.0-firefox.zip gitlab-mr-checker-1.6.0-firefox.xpi updates.json --target "$COMMIT_SHA" --latest=false
 ```
 
-Manifest nie ma `gecko.update_url`, więc Firefox nie aktualizuje sam dodatku zainstalowanego
-z XPI. Nową wersję zainstaluj ręcznie, pobierając plik XPI z nowego GitHub Release.
+Jeśli wydanie już istnieje, dołącz brakujące pliki z uruchomienia dla commita wskazywanego
+przez tag, np. `gh release upload v1.6.0 updates.json`. Przy zastępowaniu niekompletnego
+pliku dodaj `--clobber`. Po uzupełnieniu szkicu opublikuj go poleceniem
+`gh release edit v1.6.0 --draft=false --latest=false`. Opublikowane wydanie o najwyższym numerze
+możesz ustawić jako najnowsze poleceniem `gh release edit v1.6.0 --latest=true`.
+
+Firefox sprawdza aktualizacje przez `gecko.update_url`, który wskazuje na
+`releases/latest/download/updates.json`. W GitHub Actions adres manifestu i adres XPI
+korzystają z `GITHUB_REPOSITORY`. Lokalny build bez tej zmiennej używa adresu z manifestu
+źródłowego. `updates.json` zawiera minimalną wersję Firefoksa wymaganą przez dany XPI.
+Jeśli zainstalowana wersja nie ma ustawienia `gecko.update_url`,
+zainstaluj raz ręcznie podpisany XPI z najnowszego GitHub Release. Przy kolejnym wydaniu
+sprawdź aktualizację w `about:addons` → ⚙ → „Sprawdź dostępność aktualizacji”.
 
 Każda wersja musi mieć numer wyższy niż poprzednia wersja w AMO. Publikacja paczki
 Chrome i przesyłanie do Chrome Web Store nie są częścią tego workflow.
