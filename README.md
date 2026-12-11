@@ -14,17 +14,14 @@ Obie korzystają z tego samego kodu w `src/`.
 
 ## Szybki start
 
-Wymagane: **Node.js 18 lub nowszy** oraz **Firefox 142 lub nowszy** albo przeglądarka
-oparta na **Chromium 108 lub nowszym** (Chrome, Brave i inne). Nie trzeba instalować zależności npm.
-
-Pobierz repozytorium, otwórz terminal w jego katalogu głównym i zbuduj rozszerzenie:
-
-```sh
-node scripts/build.cjs firefox   # wynik w dist/firefox/
-node scripts/build.cjs chrome    # wynik w dist/chrome/
-```
+Wymagany jest **Firefox 142 lub nowszy** albo przeglądarka oparta na **Chromium 108
+lub nowszym** (Chrome, Brave i inne). Do budowania ze źródeł potrzebny jest **Node.js 18
+lub nowszy**. Budowanie nie wymaga instalacji zależności npm.
 
 ### Firefox
+
+Do instalacji tymczasowej pobierz repozytorium i uruchom w jego katalogu
+`node scripts/build.cjs firefox`.
 
 1. Otwórz `about:debugging#/runtime/this-firefox`.
 2. Kliknij „Wczytaj tymczasowy dodatek” (Load Temporary Add-on) i wskaż
@@ -39,17 +36,36 @@ Stałą instalację opisuje sekcja [Pakowanie i podpisywanie](#pakowanie-i-podpi
 
 ### Chrome, Brave i inne przeglądarki Chromium
 
-Wszystkie przeglądarki oparte na Chromium używają tej samej paczki `dist/chrome/`.
-
-1. Otwórz stronę rozszerzeń: `chrome://extensions` w Chrome, `brave://extensions` w Brave.
-2. Włącz „Tryb dewelopera” (Developer mode).
-3. Kliknij „Załaduj rozpakowane” (Load unpacked) i wskaż katalog `dist/chrome/`.
-4. W otwartej stronie ustawień wpisz adres serwera i kliknij „Zapisz i włącz”.
-5. Zaakceptuj dostęp do wskazanej domeny i odśwież wszystkie otwarte karty GitLaba.
+1. Pobierz `gitlab-mr-checker-X.Y.Z-chrome.zip` z [GitHub Releases](https://github.com/mbrzozowskimbs-ops/gitlab-mr-checker/releases)
+   i rozpakuj do katalogu, który zachowasz do kolejnych aktualizacji.
+2. Otwórz `chrome://extensions` w Chrome lub `brave://extensions` w Brave.
+3. Włącz „Tryb dewelopera” (Developer mode).
+4. Kliknij „Załaduj rozpakowane” (Load unpacked) i wskaż katalog zawierający `manifest.json`.
+5. W ustawieniach dodatku wpisz adres serwera i kliknij „Zapisz i włącz”.
+6. Zaakceptuj dostęp do wskazanej domeny i odśwież wszystkie otwarte karty GitLaba.
 
 Ustawienia można ponownie otworzyć ikoną dodatku lub przez „Szczegóły” → „Opcje rozszerzenia”.
-Rozpakowane rozszerzenie zostaje po ponownym uruchomieniu przeglądarki.
-Po przebudowaniu kliknij „Odśwież” przy dodatku na stronie rozszerzeń i odśwież karty GitLaba.
+Jeśli budujesz ze źródeł, uruchom `node scripts/build.cjs chrome` i w kroku 4 wskaż
+katalog `dist/chrome/`.
+
+**Aktualizacja ręczna.** Paczka ZIP nie aktualizuje się automatycznie.
+
+1. Pobierz nowy ZIP. Wyczyść zawartość **tego samego katalogu**, z którego przeglądarka
+   ładuje dodatek, i rozpakuj tam nową wersję.
+2. Kliknij ↻ przy dodatku na stronie rozszerzeń lub uruchom ponownie przeglądarkę.
+3. Odśwież otwarte karty GitLaba.
+
+Stałe ID z pola [`key` w manifeście](https://developer.chrome.com/docs/extensions/reference/manifest/key)
+pozwala zachować ustawienia i dostęp do domeny podczas aktualizacji. Przy przejściu
+z wcześniejszej wersji bez `key` przeglądarka może potraktować dodatek jako nową
+instalację. Wtedy usuń poprzednią instalację, wczytaj nową wersję i ponownie skonfiguruj dostęp.
+Jeśli po aktualizacji ochrona nie działa, zapisz ponownie adres serwera w ustawieniach dodatku
+i odśwież karty GitLaba. Zapis sprawdza rejestrację skryptów i odtwarza ją w razie potrzeby.
+
+W przeglądarkach zarządzanych centralnie administrator może zablokować tryb dewelopera,
+np. polityką [`ExtensionDeveloperModeSettings`](https://chromeenterprise.google/policies/extension-developer-mode-settings/).
+W takim środowisku instalacja wymaga udostępnienia dodatku w Chrome Web Store lub
+wymuszenia instalacji przez administratora.
 
 ## Działanie
 
@@ -150,16 +166,19 @@ Workflow GitHub Actions w `.github/workflows/release.yml` uruchamia się po zmia
 wersji w `pom.xml` i manifestach. O tym, czy wersja jest nowa, decyduje AMO: workflow
 pyta API AMO z uwierzytelnieniem, bo tylko właściciel widzi wersje niepubliczne.
 
-Dla wersji nieobecnej w AMO workflow buduje paczkę Firefox i podpisuje ją w AMO jako
-wersję niepubliczną (kanał `unlisted`), więc dodatek nie pojawia się na publicznej liście.
+Dla wersji nieobecnej w AMO workflow buduje ZIP-y dla Firefoksa i Chromium.
+Wersję dla Firefoksa podpisuje w AMO jako niepubliczną (kanał `unlisted`).
 Takie wersje przechodzą tylko automatyczną weryfikację, dlatego workflow czeka na podpis
 (maksymalnie 60 minut) i pobiera podpisany plik. Następnie tworzy GitHub Release oraz tag
 `vX.Y.Z` wskazujący dokładnie commit uruchomienia i dołącza do wydania
-`gitlab-mr-checker-X.Y.Z-firefox.zip`, podpisany `gitlab-mr-checker-X.Y.Z-firefox.xpi`
-oraz `updates.json` wskazujący na podpisany XPI.
+`gitlab-mr-checker-X.Y.Z-firefox.zip`, podpisany `gitlab-mr-checker-X.Y.Z-firefox.xpi`,
+`updates.json` wskazujący na podpisany XPI oraz `gitlab-mr-checker-X.Y.Z-chrome.zip`.
 Wersji już obecnej w AMO workflow nie przesyła ponownie. Jeśli jej GitHub Release
-jest nieopublikowane lub brakuje poprawnie przesłanego ZIP-a, XPI lub `updates.json`,
-workflow zgłasza ostrzeżenie o niedokończonym wydaniu.
+jest nieopublikowane lub brakuje któregoś z czterech poprawnie przesłanych plików,
+workflow zgłasza ostrzeżenie o niedokończonym wydaniu. Jeśli w opublikowanym wydaniu
+brakuje tylko poprawnego ZIP-a dla Chromium, workflow sprawdza, czy tag wskazuje
+commit z historii `main`, i buduje z niego paczkę. Osobne zadanie sprawdza, czy tag
+nadal wskazuje ten commit, i dołącza ZIP bez ponownego podpisywania Firefoksa.
 
 W ustawieniach repozytorium GitHub dodaj sekrety Actions `AMO_JWT_ISSUER`
 i `AMO_JWT_SECRET` z [poświadczeń API AMO](https://addons.mozilla.org/developers/addon/api/key/).
@@ -175,11 +194,16 @@ trafiać do niej wyłącznie przez PR: workflow reaguje na każdy push do `main`
 Odzyskiwanie po błędzie:
 
 - Zawiodło tworzenie GitHub Release: wybierz w GitHub Actions **Re-run failed jobs**.
-  Zadanie użyje zapisanych artefaktów i opublikuje także wcześniej zapisany szkic.
+  Zadanie użyje zapisanych artefaktów, dołączy brakujące pliki (w tym ZIP dla Chromium)
+  i opublikuje wcześniej zapisany szkic, jeśli taki istnieje.
   Przy publikacji porówna numery wydań, aby zachować `latest` przy wyższej opublikowanej wersji.
+- W opublikowanym wydaniu dla bieżącej wersji brakuje tylko ZIP-a dla Chromium:
+  wybierz **Re-run all jobs** dla uruchomienia workflow obejmującego automatyczne
+  uzupełnianie ZIP-a. Kontrola ponownie sprawdzi wydanie, a jeśli ZIP nadal wymaga
+  uzupełnienia, zadania `build-chrome-repair` i `repair-chrome` zbudują go i dołączą.
 - Zawiodło podpisanie po przesłaniu wersji (np. limit 60 minut, gdy AMO skieruje wersję
-  do ręcznej weryfikacji): nie ponawiaj, bo AMO odrzuci ten sam numer. Pobierz ZIP i
-  `updates.json` z artefaktu `firefox-package` tego uruchomienia.
+  do ręcznej weryfikacji): nie ponawiaj, bo AMO odrzuci ten sam numer. Pobierz oba ZIP-y
+  i `updates.json` z artefaktu `release-packages` tego uruchomienia.
   Po podpisaniu pobierz XPI z panelu AMO i nadaj mu nazwę `gitlab-mr-checker-X.Y.Z-firefox.xpi`.
 
 Przy ręcznym tworzeniu wydania ustaw `COMMIT_SHA` na pełny SHA commita danego uruchomienia.
@@ -188,12 +212,20 @@ ma najwyższy numer. Jeśli opublikowano już wyższą wersję, użyj `--latest=
 nadal pobierał jej manifest aktualizacji.
 
 ```sh
-gh release create v1.6.0 gitlab-mr-checker-1.6.0-firefox.zip gitlab-mr-checker-1.6.0-firefox.xpi updates.json --target "$COMMIT_SHA" --latest=false
+gh release create v1.6.0 gitlab-mr-checker-1.6.0-firefox.zip gitlab-mr-checker-1.6.0-firefox.xpi \
+  updates.json gitlab-mr-checker-1.6.0-chrome.zip --target "$COMMIT_SHA" --latest=false
 ```
 
 Jeśli wydanie już istnieje, dołącz brakujące pliki z uruchomienia dla commita wskazywanego
-przez tag, np. `gh release upload v1.6.0 updates.json`. Przy zastępowaniu niekompletnego
-pliku dodaj `--clobber`. Po uzupełnieniu szkicu opublikuj go poleceniem
+przez tag. Przykład dla brakującego manifestu aktualizacji i ZIP-a dla Chromium:
+
+```sh
+gh release upload v1.6.0 updates.json gitlab-mr-checker-1.6.0-chrome.zip
+```
+
+Jeśli artefakt ZIP dla Chromium jest niedostępny, zbuduj go z commita wskazywanego
+przez tag wydania. Przy zastępowaniu niekompletnego pliku dodaj `--clobber`.
+Po uzupełnieniu szkicu opublikuj go poleceniem
 `gh release edit v1.6.0 --draft=false --latest=false`. Opublikowane wydanie o najwyższym numerze
 możesz ustawić jako najnowsze poleceniem `gh release edit v1.6.0 --latest=true`.
 
@@ -205,8 +237,8 @@ Jeśli zainstalowana wersja nie ma ustawienia `gecko.update_url`,
 zainstaluj raz ręcznie podpisany XPI z najnowszego GitHub Release. Przy kolejnym wydaniu
 sprawdź aktualizację w `about:addons` → ⚙ → „Sprawdź dostępność aktualizacji”.
 
-Każda wersja musi mieć numer wyższy niż poprzednia wersja w AMO. Publikacja paczki
-Chrome i przesyłanie do Chrome Web Store nie są częścią tego workflow.
+Każda wersja musi mieć numer wyższy niż poprzednia wersja w AMO. Workflow publikuje
+paczkę Chromium bez podpisu w GitHub Release. Publikacja w Chrome Web Store jest poza zakresem.
 
 ## Architektura
 

@@ -1,6 +1,6 @@
 const { appendFileSync } = require('node:fs');
 const { createHmac, randomUUID } = require('node:crypto');
-const { assertFirefoxVersion, missingFirefoxReleaseAssets } = require('./firefox-release.cjs');
+const { assertFirefoxVersion, chromeZipName, missingReleaseAssets } = require('./release.cjs');
 
 function amoJwt({ issuer, secret }, now = Date.now) {
   const encode = value => Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -10,7 +10,6 @@ function amoJwt({ issuer, secret }, now = Date.now) {
 }
 
 // Matching versions in pom.xml and both manifests are enforced by tests/build.test.cjs, which runs first.
-// Returns state 'new' (submit to AMO), 'released' (nothing to do) or 'incomplete' (in AMO, GitHub Release unfinished).
 async function prepareRelease({ version, addonId, amoCredentials, repository, githubToken, fetchImpl = fetch }) {
   assertFirefoxVersion(version);
   if (!addonId || !amoCredentials) throw new Error('Wymagane są ID dodatku, AMO_JWT_ISSUER i AMO_JWT_SECRET.');
@@ -32,8 +31,12 @@ async function prepareRelease({ version, addonId, amoCredentials, repository, gi
   if (!response.ok) throw new Error(`GitHub Release v${version}: HTTP ${response.status}`);
   const { draft, assets } = await response.json();
   if (draft) return { version, state: 'incomplete' };
-  const complete = missingFirefoxReleaseAssets(version, assets).length === 0;
-  return { version, state: complete ? 'released' : 'incomplete' };
+  const missing = missingReleaseAssets(version, assets);
+  if (!missing.length) return { version, state: 'released' };
+  if (missing.length === 1 && missing[0] === chromeZipName(version)) {
+    return { version, state: 'repair-chrome' };
+  }
+  return { version, state: 'incomplete' };
 }
 
 module.exports = { prepareRelease, amoJwt };
@@ -48,8 +51,10 @@ if (require.main === module) {
     repository: process.env.GITHUB_REPOSITORY,
     githubToken: process.env.GH_TOKEN,
   }).then(({ version, state }) => {
-    appendFileSync(process.env.GITHUB_OUTPUT, `version=${version}\npublish=${state === 'new'}\n`);
-    if (state === 'incomplete') {
+    appendFileSync(process.env.GITHUB_OUTPUT, `version=${version}\nstate=${state}\nchrome_zip=${chromeZipName(version)}\n`);
+    if (state === 'repair-chrome') {
+      console.log(`::warning::GitHub Release v${version} wymaga uzupełnienia paczki Chromium. Workflow zbuduje ją z taga wydania.`);
+    } else if (state === 'incomplete') {
       console.log(`::warning::Wersja ${version} jest już w AMO, ale GitHub Release v${version} nie istnieje ` +
         'lub jest niekompletne. Dokończ wydanie według README (Automatyczne wydania) albo podbij wersję.');
     } else {

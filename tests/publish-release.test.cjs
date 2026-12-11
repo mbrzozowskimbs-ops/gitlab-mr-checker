@@ -6,7 +6,8 @@ const version = '1.9.9';
 const commit = 'a'.repeat(40);
 const tag = `v${version}`;
 const packageName = `gitlab-mr-checker-${version}-firefox`;
-const assets = [`${packageName}.zip`, `${packageName}.xpi`, 'updates.json']
+const chromeZip = `gitlab-mr-checker-${version}-chrome.zip`;
+const assets = [`${packageName}.zip`, `${packageName}.xpi`, 'updates.json', chromeZip]
   .map(name => ({ name, state: 'uploaded', size: 12 }));
 const files = assets.map(({ name }) => `target/${name}`);
 const list = ['api', '--paginate', '--slurp', 'repos/{owner}/{repo}/releases?per_page=100'];
@@ -33,7 +34,8 @@ test('an older release cannot become latest when a higher stable release is on a
 });
 
 test('retry replaces an unfinished asset and publishes the older draft without making it latest', () => {
-  const releases = [{ tag_name: tag, draft: true, assets: [assets[0], assets[1], { ...assets[2], state: 'starter', size: 0 }] },
+  const releases = [{ tag_name: tag, draft: true, assets: assets.map(asset =>
+    asset.name === 'updates.json' ? { ...asset, state: 'starter', size: 0 } : asset) },
     { tag_name: 'v1.10.0' }];
   assert.deepEqual(callsFor([releases]), [list,
     ['release', 'upload', tag, 'target/updates.json', '--clobber'],
@@ -48,6 +50,12 @@ test('retry publishes a complete draft without uploading its assets again', () =
 test('retry preserves a complete published release even when there is a draft with the same tag', () => {
   const releases = [{ tag_name: tag, draft: true, assets: [] }, { tag_name: tag, draft: false, assets }];
   assert.deepEqual(callsFor([releases]), [list]);
+});
+
+test('retry uploads only the missing Chrome ZIP to an already published release', () => {
+  const release = { tag_name: tag, assets: assets.filter(asset => asset.name !== chromeZip) };
+  assert.deepEqual(callsFor([[release]]), [list,
+    ['release', 'upload', tag, `target/${chromeZip}`, '--clobber']]);
 });
 
 test('a failed asset upload leaves the draft unpublished', () => {

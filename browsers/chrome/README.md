@@ -5,6 +5,8 @@ Instalację opisuje główny `README.md`. Ten plik nie trafia do paczki.
 
 - `manifest.json` — Manifest V3: `scripting` do rejestracji ochrony, `optional_host_permissions`
   zamiast opcjonalnych uprawnień do domen, `action` zamiast `browser_action`.
+  Publiczny klucz w polu `key` zapewnia stałe ID rozpakowanego dodatku. Zachowaj tę
+  wartość w kolejnych wydaniach, aby użytkownicy zachowali ustawienia i uprawnienia.
 - `service-worker.js` — Chrome przyjmuje jeden plik tła, więc ładuje wspólne
   `settings.js` i `background.js` w tej samej kolejności co Firefox.
 

@@ -8,8 +8,11 @@ const options = {
   amoCredentials: { issuer: 'user:1:2', secret: 'amo-secret' },
   repository: 'example/checker', githubToken: 'test-token',
 };
-const assets = ['gitlab-mr-checker-1.6.0-firefox.zip', 'gitlab-mr-checker-1.6.0-firefox.xpi', 'updates.json']
+const chromeZip = `gitlab-mr-checker-${options.version}-chrome.zip`;
+const firefoxZip = `gitlab-mr-checker-${options.version}-firefox.zip`;
+const firefoxAssets = [firefoxZip, `gitlab-mr-checker-${options.version}-firefox.xpi`, 'updates.json']
   .map(name => ({ name, state: 'uploaded', size: 12 }));
+const assets = [...firefoxAssets, { name: chromeZip, state: 'uploaded', size: 12 }];
 
 function fetchStub({ amo, github = () => assert.fail('no GitHub lookup expected') }) {
   const requests = [];
@@ -29,7 +32,7 @@ test('version missing in AMO requests publication with an authenticated lookup',
   assert.match(stub.requests[0].init.headers.Authorization, /^JWT [\w-]+\.[\w-]+\.[\w-]+$/);
 });
 
-test('version in AMO with ZIP, XPI and updates.json in its GitHub Release is released', async () => {
+test('version in AMO with all Firefox and Chrome assets in its GitHub Release is released', async () => {
   const stub = fetchStub({ amo: () => Response.json({}), github: () => Response.json({ assets }) });
   assert.deepEqual(await prepareRelease({ ...options, fetchImpl: stub.fetchImpl }), { version: '1.6.0', state: 'released' });
   assert.match(stub.requests[1].url, /example\/checker\/releases\/tags\/v1\.6\.0$/);
@@ -37,18 +40,32 @@ test('version in AMO with ZIP, XPI and updates.json in its GitHub Release is rel
 
 test('version in AMO without a finished GitHub Release needs completion, not resubmission', async () => {
   for (const github of [() => new Response('', { status: 404 }), () => Response.json({ assets: [] }),
-    () => Response.json({ draft: true, assets }),
-    ...assets.map(missing => () => Response.json({ assets: assets.filter(asset => asset !== missing) }))]) {
+    () => Response.json({ draft: true, assets: firefoxAssets }),
+    ...firefoxAssets.map(missing => () => Response.json({ assets: assets.filter(asset => asset !== missing) })),
+    () => Response.json({ assets: firefoxAssets.filter(asset => asset.name !== firefoxZip) })]) {
     const stub = fetchStub({ amo: () => Response.json({}), github });
-    assert.equal((await prepareRelease({ ...options, fetchImpl: stub.fetchImpl })).state, 'incomplete');
+    assert.deepEqual(await prepareRelease({ ...options, fetchImpl: stub.fetchImpl }), {
+      version: options.version, state: 'incomplete',
+    });
   }
 });
 
+test('a published release missing only the Chrome ZIP allows repair without AMO resubmission', async () => {
+  const stub = fetchStub({ amo: () => Response.json({}), github: () => Response.json({ assets: firefoxAssets }) });
+  assert.deepEqual(await prepareRelease({ ...options, fetchImpl: stub.fetchImpl }), {
+    version: options.version, state: 'repair-chrome',
+  });
+});
+
 test('a named but unfinished or empty release asset needs completion', async () => {
-  const [zip, xpi, updates] = assets;
-  for (const asset of [{ ...updates, state: 'starter' }, { ...updates, size: 0 }]) {
-    const stub = fetchStub({ amo: () => Response.json({}), github: () => Response.json({ assets: [zip, xpi, asset] }) });
-    assert.equal((await prepareRelease({ ...options, fetchImpl: stub.fetchImpl })).state, 'incomplete');
+  for (const asset of assets) {
+    for (const invalid of [{ ...asset, state: 'starter' }, { ...asset, size: 0 }]) {
+      const releaseAssets = assets.map(item => item === asset ? invalid : item);
+      const stub = fetchStub({ amo: () => Response.json({}), github: () => Response.json({ assets: releaseAssets }) });
+      assert.deepEqual(await prepareRelease({ ...options, fetchImpl: stub.fetchImpl }), {
+        version: options.version, state: asset.name === chromeZip ? 'repair-chrome' : 'incomplete',
+      }, asset.name);
+    }
   }
 });
 

@@ -1,5 +1,5 @@
 const { execFileSync } = require('node:child_process');
-const { assertFirefoxVersion, firefoxVersionPattern, missingFirefoxReleaseAssets } = require('./firefox-release.cjs');
+const { assertFirefoxVersion, firefoxVersionPattern, missingReleaseAssets } = require('./release.cjs');
 
 function latestFlag(releases, version) {
   const newer = releases.some(({ draft, prerelease, tag_name: releaseTag }) => {
@@ -18,7 +18,7 @@ function publishRelease({ version, commit, gh }) {
   const releases = JSON.parse(gh(['api', '--paginate', '--slurp', 'repos/{owner}/{repo}/releases?per_page=100'])).flat();
   const matching = releases.filter(release => release.tag_name === tag);
   const existing = matching.find(release => !release.draft) ?? matching[0];
-  const files = missingFirefoxReleaseAssets(version, existing ? existing.assets : []).map(name => `target/${name}`);
+  const files = missingReleaseAssets(version, existing ? existing.assets : []).map(name => `target/${name}`);
 
   if (!existing) {
     gh(['release', 'create', tag, ...files, '--target', commit, '--generate-notes', latestFlag(releases, version)]);

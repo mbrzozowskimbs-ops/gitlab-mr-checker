@@ -2,6 +2,7 @@
 	"manifest_version": 3,
 	"name": "Gitlab MR Checker",
 	"version": "1.5.0",
+	"key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAmRwPHgr58TnUmSWg/X+afgu6rDiuUaPGAoUtnWTiRXzUSTc5sbPYkTXoTIaBuzju95/8jZRlWdIIHKjuROOKVYyV7puXdXk/3Ymh+uoOk1yQn8RiCkWw5CwRMFMNzceLw2cvi2RWaVaAqCd0ghx8MhGvUymL0StE+Obf1p9/LXabJXgJYc3J/Vf7IfIQpEQWdVhyQpivd+9hO34eFNKsvp8tq7lwL6saXuYD4mf8HQp+/0fwn1ixlN4D9KTZVIhcAeeSELmgjRLiqYkKzkqxknIjsCCVc3QbfyEYJYSwpG5AourCrVukzzVUilO2tqD2ndJHRft9EIcA6vxFSDQ+IwIDAQAB",
 	"author": "Marek Brzozowski",
 	"description": "Sprawdza usuwanie brancha i squash przy zapisie i ręcznym merge MR. Nie obejmuje automatic merge. Autor: Marek Brzozowski.",
 	"minimum_chrome_version": "108",
