@@ -1,19 +1,18 @@
 const firefox = require('../browsers/firefox/manifest.json');
+const { assertFirefoxVersion, firefoxUpdateXpiUrl } = require('./firefox-release.cjs');
 
 const { version } = firefox;
-const { id } = firefox.browser_specific_settings.gecko;
-const repository = process.env.GITHUB_REPOSITORY;
+const { id, strict_min_version } = firefox.browser_specific_settings.gecko;
 
-if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error('Wersja Firefox musi mieć format X.Y.Z.');
-if (!/^[\w.-]+\/[\w.-]+$/.test(repository ?? '')) {
-  throw new Error('Ustaw GITHUB_REPOSITORY w formacie właściciel/repozytorium.');
-}
-
-const updateLink = `https://github.com/${repository}/releases/download/v${version}/gitlab-mr-checker-${version}-firefox.xpi`;
+assertFirefoxVersion(version);
 const manifest = {
   addons: {
     [id]: {
-      updates: [{ version, update_link: updateLink }],
+      updates: [{
+        version,
+        update_link: firefoxUpdateXpiUrl(process.env.GITHUB_REPOSITORY, version),
+        applications: { gecko: { strict_min_version } },
+      }],
     },
   },
 };

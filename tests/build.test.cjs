@@ -19,14 +19,43 @@ function assertSharedAssets(output) {
 }
 
 test('Firefox build contains runtime assets and the original browser manifest', () => {
-  execFileSync(process.execPath, [script, 'firefox'], { cwd: root });
+  const env = { ...process.env };
+  delete env.GITHUB_REPOSITORY;
+  execFileSync(process.execPath, [script, 'firefox'], { cwd: root, env });
   const output = path.join(root, 'dist/firefox');
   const manifest = JSON.parse(readFileSync(path.join(output, 'manifest.json')));
   assert.deepEqual(manifest, JSON.parse(readFileSync(path.join(root, 'browsers/firefox/manifest.json'))));
   for (const file of manifest.background.scripts) readFileSync(path.join(output, file));
   readFileSync(path.join(output, manifest.options_ui.page));
   for (const file of Object.values(manifest.icons)) readFileSync(path.join(output, file));
+  assert.equal(readdirSync(output).includes('service-worker.js'), false);
   assertSharedAssets(output);
+});
+
+test('Firefox fork build and update manifest use the same release repository and compatibility', () => {
+  const repository = 'example/checker-fork';
+  const env = { ...process.env, GITHUB_REPOSITORY: repository };
+  execFileSync(process.execPath, [script, 'firefox'], { cwd: root, env });
+  const packaged = JSON.parse(readFileSync(path.join(root, 'dist/firefox/manifest.json')));
+  const { version } = packaged;
+  const { id, update_url, strict_min_version } = packaged.browser_specific_settings.gecko;
+  const releaseUrl = `https://github.com/${repository}/releases`;
+  assert.equal(update_url, `${releaseUrl}/latest/download/updates.json`);
+
+  const output = execFileSync(process.execPath, [require.resolve('../scripts/update-manifest.cjs')], {
+    cwd: root, env, encoding: 'utf8',
+  });
+  assert.deepEqual(JSON.parse(output), {
+    addons: {
+      [id]: {
+        updates: [{
+          version,
+          update_link: `${releaseUrl}/download/v${version}/gitlab-mr-checker-${version}-firefox.xpi`,
+          applications: { gecko: { strict_min_version } },
+        }],
+      },
+    },
+  });
 });
 
 test('Chrome build contains shared assets, the MV3 manifest and its service worker', () => {
@@ -44,11 +73,6 @@ test('Chrome build contains shared assets, the MV3 manifest and its service work
     readFileSync(path.join(output, file));
   }
   assertSharedAssets(output);
-});
-
-test('Firefox build does not ship Chrome-only files', () => {
-  execFileSync(process.execPath, [script, 'firefox'], { cwd: root });
-  assert.equal(readdirSync(path.join(root, 'dist/firefox')).includes('service-worker.js'), false);
 });
 
 test('browser manifests and pom.xml share the release version', () => {

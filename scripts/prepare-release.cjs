@@ -1,5 +1,6 @@
 const { appendFileSync } = require('node:fs');
 const { createHmac, randomUUID } = require('node:crypto');
+const { assertFirefoxVersion, missingFirefoxReleaseAssets } = require('./firefox-release.cjs');
 
 function amoJwt({ issuer, secret }, now = Date.now) {
   const encode = value => Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -11,7 +12,7 @@ function amoJwt({ issuer, secret }, now = Date.now) {
 // Matching versions in pom.xml and both manifests are enforced by tests/build.test.cjs, which runs first.
 // Returns state 'new' (submit to AMO), 'released' (nothing to do) or 'incomplete' (in AMO, GitHub Release unfinished).
 async function prepareRelease({ version, addonId, amoCredentials, repository, githubToken, fetchImpl = fetch }) {
-  if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error('Wersja Firefox musi mieć format X.Y.Z.');
+  assertFirefoxVersion(version);
   if (!addonId || !amoCredentials) throw new Error('Wymagane są ID dodatku, AMO_JWT_ISSUER i AMO_JWT_SECRET.');
   if (!repository || !githubToken) throw new Error('Wymagane są GITHUB_REPOSITORY i GH_TOKEN.');
   // AMO is the source of truth; only the authenticated owner can see unlisted versions.
@@ -23,18 +24,15 @@ async function prepareRelease({ version, addonId, amoCredentials, repository, gi
   if (amo.status === 404) return { version, state: 'new' };
   if (!amo.ok) throw new Error(`Wersja ${version} w AMO: HTTP ${amo.status}`);
 
-  // Drafts are invisible to this endpoint, so an unpublished draft also counts as unfinished.
   const response = await fetchImpl(`https://api.github.com/repos/${repository}/releases/tags/v${version}`, {
     headers: { Authorization: `Bearer ${githubToken}`, Accept: 'application/vnd.github+json' },
     signal: AbortSignal.timeout(60000),
   });
   if (response.status === 404) return { version, state: 'incomplete' };
   if (!response.ok) throw new Error(`GitHub Release v${version}: HTTP ${response.status}`);
-  const { assets } = await response.json();
-  const assetNames = new Set(assets.map(asset => asset.name));
-  const packageName = `gitlab-mr-checker-${version}-firefox`;
-  const complete = [`${packageName}.zip`, `${packageName}.xpi`, 'updates.json']
-    .every(name => assetNames.has(name));
+  const { draft, assets } = await response.json();
+  if (draft) return { version, state: 'incomplete' };
+  const complete = missingFirefoxReleaseAssets(version, assets).length === 0;
   return { version, state: complete ? 'released' : 'incomplete' };
 }
 
@@ -53,7 +51,7 @@ if (require.main === module) {
     appendFileSync(process.env.GITHUB_OUTPUT, `version=${version}\npublish=${state === 'new'}\n`);
     if (state === 'incomplete') {
       console.log(`::warning::Wersja ${version} jest już w AMO, ale GitHub Release v${version} nie istnieje ` +
-        'albo brakuje ZIP-a, XPI lub updates.json. Dokończ wydanie według README (Automatyczne wydania) albo podbij wersję.');
+        'lub jest niekompletne. Dokończ wydanie według README (Automatyczne wydania) albo podbij wersję.');
     } else {
       console.log(`${version}: ${state === 'new' ? 'nowe wydanie' : 'już wydana'}`);
     }
