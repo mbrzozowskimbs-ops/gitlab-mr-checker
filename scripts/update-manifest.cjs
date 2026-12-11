@@ -1,5 +1,5 @@
 const firefox = require('../browsers/firefox/manifest.json');
-const { assertFirefoxVersion, firefoxUpdateXpiUrl } = require('./firefox-release.cjs');
+const { assertFirefoxVersion, firefoxUpdateXpiUrl } = require('./release.cjs');
 
 const { version } = firefox;
 const { id, strict_min_version } = firefox.browser_specific_settings.gecko;
