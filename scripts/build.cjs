@@ -1,6 +1,6 @@
 const { cpSync, mkdirSync, rmSync, writeFileSync } = require('node:fs');
 const path = require('node:path');
-const { firefoxUpdateManifestUrl } = require('./firefox-release.cjs');
+const { firefoxUpdateManifestUrl } = require('./release.cjs');
 
 const root = path.resolve(__dirname, '..');
 const targets = ['firefox', 'chrome'];

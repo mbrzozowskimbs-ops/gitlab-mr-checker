@@ -1,6 +1,6 @@
 const { appendFileSync } = require('node:fs');
 const { createHmac, randomUUID } = require('node:crypto');
-const { assertFirefoxVersion, missingFirefoxReleaseAssets } = require('./firefox-release.cjs');
+const { assertFirefoxVersion, chromeZipName, missingReleaseAssets } = require('./release.cjs');
 
 function amoJwt({ issuer, secret }, now = Date.now) {
   const encode = value => Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -10,7 +10,6 @@ function amoJwt({ issuer, secret }, now = Date.now) {
 }
 
 // Matching versions in pom.xml and both manifests are enforced by tests/build.test.cjs, which runs first.
-// Returns state 'new' (submit to AMO), 'released' (nothing to do) or 'incomplete' (in AMO, GitHub Release unfinished).
 async function prepareRelease({ version, addonId, amoCredentials, repository, githubToken, fetchImpl = fetch }) {
   assertFirefoxVersion(version);
   if (!addonId || !amoCredentials) throw new Error('Wymagane są ID dodatku, AMO_JWT_ISSUER i AMO_JWT_SECRET.');
@@ -31,8 +30,7 @@ async function prepareRelease({ version, addonId, amoCredentials, repository, gi
   if (response.status === 404) return { version, state: 'incomplete' };
   if (!response.ok) throw new Error(`GitHub Release v${version}: HTTP ${response.status}`);
   const { draft, assets } = await response.json();
-  if (draft) return { version, state: 'incomplete' };
-  const complete = missingFirefoxReleaseAssets(version, assets).length === 0;
+  const complete = !draft && missingReleaseAssets(version, assets).length === 0;
   return { version, state: complete ? 'released' : 'incomplete' };
 }
 
@@ -48,7 +46,7 @@ if (require.main === module) {
     repository: process.env.GITHUB_REPOSITORY,
     githubToken: process.env.GH_TOKEN,
   }).then(({ version, state }) => {
-    appendFileSync(process.env.GITHUB_OUTPUT, `version=${version}\npublish=${state === 'new'}\n`);
+    appendFileSync(process.env.GITHUB_OUTPUT, `version=${version}\npublish=${state === 'new'}\nchrome_zip=${chromeZipName(version)}\n`);
     if (state === 'incomplete') {
       console.log(`::warning::Wersja ${version} jest już w AMO, ale GitHub Release v${version} nie istnieje ` +
         'lub jest niekompletne. Dokończ wydanie według README (Automatyczne wydania) albo podbij wersję.');
