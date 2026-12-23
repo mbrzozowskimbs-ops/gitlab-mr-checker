@@ -26,13 +26,19 @@ function publish(latest) {
     '--raw-field', `target_commitish=${commit}`, '--raw-field', `make_latest=${latest}`];
 }
 
-function callsFor(pages, ...snapshots) {
+function recordGh(pages, ...snapshots) {
   const calls = [];
-  publishRelease({ version, commit, gh: args => {
+  function gh(args) {
     calls.push(args);
     if (args[1] === '--paginate') return JSON.stringify(pages);
     if (args[1] === endpoint) return JSON.stringify(snapshots.shift());
-  } });
+  }
+  return { calls, gh };
+}
+
+function callsFor(pages, ...snapshots) {
+  const { calls, gh } = recordGh(pages, ...snapshots);
+  publishRelease({ version, commit, gh });
   return calls;
 }
 
@@ -87,32 +93,25 @@ test('retry preserves a replacement uploaded after removing the incomplete Chrom
 
 test('retry stops if the draft was published or retagged after the release list was read', () => {
   for (const changed of [{ ...draft, draft: false }, { ...draft, tag_name: 'v2.0.0' }]) {
-    const calls = [];
-    assert.throws(() => publishRelease({ version, commit, gh: args => {
-      calls.push(args);
-      return JSON.stringify(args[1] === '--paginate' ? [[draft]] : changed);
-    } }), /zmieniło się podczas ponowienia/);
+    const { calls, gh } = recordGh([[draft]], changed);
+    assert.throws(() => publishRelease({ version, commit, gh }), /zmieniło się podczas ponowienia/);
     assert.deepEqual(calls, [list, read]);
   }
 });
 
 test('retry reports a published release missing the Chrome ZIP without modifying it', () => {
   const release = { ...draftWithoutChromeZip, draft: false };
-  const calls = [];
-  assert.throws(() => publishRelease({ version, commit, gh: args => {
-    calls.push(args);
-    return JSON.stringify([[release]]);
-  } }), /wymaga ręcznego uzupełnienia/);
+  const { calls, gh } = recordGh([[release]]);
+  assert.throws(() => publishRelease({ version, commit, gh }), /wymaga ręcznego uzupełnienia/);
   assert.deepEqual(calls, [list]);
 });
 
 test('a failed asset upload leaves the draft unpublished', () => {
-  const calls = [];
+  const { calls, gh } = recordGh([[draftWithoutChromeZip]], draftWithoutChromeZip);
   assert.throws(() => publishRelease({ version, commit, gh: args => {
-    calls.push(args);
-    if (args[1] === '--paginate') return JSON.stringify([[draftWithoutChromeZip]]);
-    if (args[1] === endpoint) return JSON.stringify(draftWithoutChromeZip);
-    throw new Error('upload failed');
+    const response = gh(args);
+    if (args[2] === 'POST') throw new Error('upload failed');
+    return response;
   } }), /upload failed/);
   assert.deepEqual(calls, [list, read, upload(chromeZip)]);
 });

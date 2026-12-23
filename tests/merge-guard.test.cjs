@@ -20,11 +20,12 @@ function setup({ selected = [], answer = false, action = true, path = '/g/p/-/me
 		click: () => { state.clicks++; handler({ ...event, target: { closest: () => control } }); },
 	};
 	const state = { clicks: 0 };
-	vm.runInNewContext(readFileSync(`${__dirname}/../src/merge-guard.js`, 'utf8'), {
+	const source = name => readFileSync(`${__dirname}/../src/${name}`, 'utf8');
+	// Keep the real labels, but answer without rendering the dialog.
+	vm.runInNewContext(`${source('dialog.js')}\nMRGuardUI.ask = ask;\n${source('merge-guard.js')}`, {
 		document: { addEventListener: (name, fn) => { handler = fn; }, querySelector: () => widget },
 		location: { pathname: path },
-		window: { confirm: message => { messages.push(message); return answer; } },
-		MRGuardUI: { ask: async config => { messages.push(JSON.stringify(config)); return answer; } },
+		ask: async config => { messages.push(JSON.stringify(config)); return answer; },
 	});
 	const event = {
 		button: 0, target: { closest: () => action ? control : null },
@@ -58,9 +59,7 @@ test('OK replays merge exactly once without a second question', async () => {
 
 test('unchecked options do not prompt', () => {
 	const app = setup({ selected: ['delete', 'squash'] });
-	const inputs = app.widget.querySelectorAll();
-	inputs.forEach(input => { input.checked = false; });
-	app.widget.querySelectorAll = () => inputs;
+	app.widget.querySelectorAll().forEach(input => { input.checked = false; });
 	app.dispatch();
 	assert.equal(app.messages.length, 0);
 });

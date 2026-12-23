@@ -6,17 +6,17 @@ function assertFirefoxVersion(version) {
 }
 
 function archiveNames(version) {
-  const packageName = `gitlab-mr-checker-${version}-firefox`;
-  return { zip: `${packageName}.zip`, xpi: `${packageName}.xpi` };
-}
-
-function chromeZipName(version) {
-  return `gitlab-mr-checker-${version}-chrome.zip`;
+  const packageName = `gitlab-mr-checker-${version}`;
+  return {
+    firefoxZip: `${packageName}-firefox.zip`,
+    firefoxXpi: `${packageName}-firefox.xpi`,
+    chromeZip: `${packageName}-chrome.zip`,
+  };
 }
 
 function releaseAssetNames(version) {
-  const { zip, xpi } = archiveNames(version);
-  return [zip, xpi, updateManifestName, chromeZipName(version)];
+  const { firefoxZip, firefoxXpi, chromeZip } = archiveNames(version);
+  return [firefoxZip, firefoxXpi, updateManifestName, chromeZip];
 }
 
 function missingReleaseAssets(version, assets) {
@@ -36,10 +36,10 @@ function firefoxUpdateManifestUrl(repository) {
 }
 
 function firefoxUpdateXpiUrl(repository, version) {
-  return `${firefoxReleaseUrl(repository)}/download/v${version}/${archiveNames(version).xpi}`;
+  return `${firefoxReleaseUrl(repository)}/download/v${version}/${archiveNames(version).firefoxXpi}`;
 }
 
 module.exports = {
-  assertFirefoxVersion, firefoxVersionPattern, chromeZipName, releaseAssetNames, missingReleaseAssets,
+  assertFirefoxVersion, firefoxVersionPattern, archiveNames, releaseAssetNames, missingReleaseAssets,
   firefoxUpdateManifestUrl, firefoxUpdateXpiUrl,
 };
