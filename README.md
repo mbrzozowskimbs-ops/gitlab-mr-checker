@@ -143,7 +143,7 @@ mvn verify -Dnode.executable=/pełna/ścieżka/do/node
 ## Pakowanie i podpisywanie
 
 `mvn clean verify` tworzy `dist/firefox/` i `dist/chrome/` oraz archiwa
-`target/gitlab-mr-checker-1.6.0-firefox.zip` i `target/gitlab-mr-checker-1.6.0-chrome.zip`.
+`target/gitlab-mr-checker-1.7.0-firefox.zip` i `target/gitlab-mr-checker-1.7.0-chrome.zip`.
 Numer w nazwie pochodzi z `pom.xml`. Każdy ZIP zawiera `manifest.json` bezpośrednio
 w katalogu głównym, bez testów i dokumentacji.
 
