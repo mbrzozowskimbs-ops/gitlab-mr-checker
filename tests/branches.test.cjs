@@ -26,8 +26,9 @@ for (const [pattern, branch, expected] of [
 	['release/*', 'release', false],
 	['*/hotfix-*', 'team/a/hotfix-1', true],
 	['release/1.2', 'release/1x2', false],
-	['v(1)+[a]$', 'v(1)+[a]$', true],
+	['v(1)+{a}|$', 'v(1)+{a}|$', true],
 	['main', undefined, true],
+	['main master develop', 'feature/x', true],
 ]) {
 	test(`pattern ${pattern} and branch ${branch}: ${expected ? 'check' : 'skip'}`, async () => {
 		assert.equal(await needsCheck([pattern], branch), expected);

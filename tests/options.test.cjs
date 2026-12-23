@@ -34,6 +34,15 @@ test('an installation without a list shows * and saves edited patterns', async (
 	assert.match(nodes['#status'].textContent, /Zapisano/);
 });
 
+test('several branches in one line are rejected before asking for permission', async () => {
+	const { nodes, state, save } = await setup({ origin: 'https://gitlab.example.com', sourceBranches: ['main'] });
+	nodes['#branches'].value = 'main, develop, release/*';
+	await save();
+	assert.equal(state.requested, 0);
+	assert.deepEqual(state.stored.sourceBranches, ['main']);
+	assert.match(nodes['#status'].textContent, /„main, develop, release\/\*”/);
+});
+
 test('an empty list is rejected before asking for permission', async () => {
 	const { nodes, state, save } = await setup({ origin: 'https://gitlab.example.com', sourceBranches: ['main'] });
 	nodes['#branches'].value = ' \n ';

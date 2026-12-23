@@ -100,6 +100,8 @@ release/*
 ```
 
 - Jeden wzorzec na linię. Puste linie i spacje na brzegach są ignorowane, a pustej listy nie da się zapisać.
+- Zapis odrzuca też wzorce, które nie mogą pasować do brancha, np. kilka nazw w jednej linii lub `release/`,
+  oraz przecinki i średniki. Branch z przecinkiem w nazwie można objąć wzorcem z `*`.
 - Wzorzec musi pasować do całej nazwy, z rozróżnianiem wielkości liter.
 - `*` zastępuje dowolny ciąg znaków, także z `/`. Pozostałe znaki są dosłowne.
 - Jeśli brancha nie da się pewnie odczytać, kontrola działa jak dla brancha z listy, a okno

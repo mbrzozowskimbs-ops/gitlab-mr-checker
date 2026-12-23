@@ -9,12 +9,12 @@ const MRGuardBranches = (() => {
 		.then(({ sourceBranches }) => { patterns = storedBranchPatterns(sourceBranches); })
 		.catch(() => {});
 
-	// All readings must agree. Git forbids whitespace, "..", ":" and the other listed characters
-	// in branch names; ":" also separates the project prefix GitLab may add for forks.
+	// All readings must agree. ":" is impossible in a branch name, but separates the project
+	// prefix GitLab may add for forks.
 	function agreed(values) {
 		const [branch] = values;
 		if (typeof branch !== 'string' || !branch || values.some(value => value !== branch)) return undefined;
-		return /[\s:~^?*[\\…]|\.\./.test(branch) ? undefined : branch;
+		return impossibleInBranch.test(branch) || branch.includes('*') ? undefined : branch;
 	}
 
 	function matches(branch) {
