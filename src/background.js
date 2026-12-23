@@ -1,7 +1,7 @@
 'use strict';
 
 const guardScriptId = 'mr-guard';
-const guardFiles = ['dialog.js', 'guard.js', 'merge-guard.js'];
+const guardFiles = ['settings.js', 'branches.js', 'dialog.js', 'guard.js', 'merge-guard.js'];
 let registration;
 let updates = Promise.resolve(false);
 
