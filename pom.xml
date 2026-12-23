@@ -6,7 +6,7 @@
 
     <groupId>pl.rubibubi</groupId>
     <artifactId>gitlab-mr-checker</artifactId>
-    <version>1.7.0</version>
+    <version>1.8.0</version>
     <packaging>pom</packaging>
     <name>Gitlab MR Checker</name>
     <description>Rozszerzenie przeglądarki sprawdzające opcje przy zapisie i ręcznym merge MR.</description>
