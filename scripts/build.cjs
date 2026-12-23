@@ -1,6 +1,6 @@
 const { cpSync, mkdirSync, rmSync, writeFileSync } = require('node:fs');
 const path = require('node:path');
-const { firefoxUpdateManifestUrl, projectVersion } = require('./release.cjs');
+const { firefoxUpdateManifestUrl, manifestVersion, projectVersion } = require('./release.cjs');
 
 const root = path.resolve(__dirname, '..');
 const targets = ['firefox', 'chrome'];
@@ -15,7 +15,7 @@ const output = path.join(root, 'dist', target);
 const browserSource = path.join(root, 'browsers', target);
 const repository = process.env.GITHUB_REPOSITORY;
 const updateUrl = target === 'firefox' && repository !== undefined ? firefoxUpdateManifestUrl(repository) : undefined;
-const version = projectVersion();
+const version = manifestVersion(projectVersion());
 rmSync(output, { recursive: true, force: true });
 mkdirSync(output, { recursive: true });
 cpSync(path.join(root, 'src'), output, { recursive: true });

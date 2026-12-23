@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { execFileSync, spawnSync } = require('node:child_process');
 const { readFileSync, readdirSync } = require('node:fs');
 const path = require('node:path');
-const { projectVersion } = require('../scripts/release.cjs');
+const { manifestVersion, projectVersion } = require('../scripts/release.cjs');
 
 const root = path.resolve(__dirname, '..');
 const script = path.join(root, 'scripts/build.cjs');
@@ -32,7 +32,7 @@ test('Firefox build contains runtime assets and the browser manifest with the pr
   execFileSync(process.execPath, [script, 'firefox'], { cwd: root, env });
   const output = path.join(root, 'dist/firefox');
   const manifest = JSON.parse(readFileSync(path.join(output, 'manifest.json')));
-  assert.deepEqual(manifest, sourceManifest('firefox', projectVersion()));
+  assert.deepEqual(manifest, sourceManifest('firefox', manifestVersion(projectVersion())));
   for (const file of manifest.background.scripts) readFileSync(path.join(output, file));
   readFileSync(path.join(output, manifest.options_ui.page));
   for (const file of Object.values(manifest.icons)) readFileSync(path.join(output, file));
@@ -48,7 +48,7 @@ test('Firefox fork build and update manifest use the same release repository and
   const { version } = packaged;
   const { id, update_url, strict_min_version } = packaged.browser_specific_settings.gecko;
   const releaseUrl = `https://github.com/${repository}/releases`;
-  assert.equal(version, projectVersion());
+  assert.equal(version, manifestVersion(projectVersion()));
   assert.equal(update_url, `${releaseUrl}/latest/download/updates.json`);
 
   const output = execFileSync(process.execPath, [require.resolve('../scripts/update-manifest.cjs')], {
@@ -71,7 +71,7 @@ test('Chrome build contains shared assets, the MV3 manifest and its service work
   execFileSync(process.execPath, [script, 'chrome'], { cwd: root });
   const output = path.join(root, 'dist/chrome');
   const manifest = JSON.parse(readFileSync(path.join(output, 'manifest.json')));
-  assert.deepEqual(manifest, sourceManifest('chrome', projectVersion()));
+  assert.deepEqual(manifest, sourceManifest('chrome', manifestVersion(projectVersion())));
   assert.equal(manifest.manifest_version, 3);
   const worker = readFileSync(path.join(output, manifest.background.service_worker), 'utf8');
   const imported = worker.match(/importScripts\(([^)]*)\)/)[1].match(/'[^']+'/g).map(name => name.slice(1, -1));
@@ -84,15 +84,22 @@ test('Chrome build contains shared assets, the MV3 manifest and its service work
   assertSharedAssets(output);
 });
 
-test('the project version comes from pom.xml and must have the X.Y.Z format', () => {
+test('the project version comes from pom.xml and must have the X.Y.Z or X.Y.Z-SNAPSHOT format', () => {
   const pom = version => `<project><modelVersion>4.0.0</modelVersion>
     <artifactId>gitlab-mr-checker</artifactId>
     ${version}
     <plugin><artifactId>other</artifactId><version>9.9.9</version></plugin></project>`;
   assert.equal(projectVersion(pom('<version>2.3.4</version>')), '2.3.4');
-  for (const invalid of ['<version>2.3.4-SNAPSHOT</version>', '<version>2.3</version>', '']) {
+  assert.equal(projectVersion(pom('<version>2.3.4-SNAPSHOT</version>')), '2.3.4-SNAPSHOT');
+  for (const invalid of ['<version>2.3.4-snapshot</version>', '<version>2.3.4-RC1</version>', '<version>2.3-SNAPSHOT</version>', '<version>2.3.4-SNAPSHOT-SNAPSHOT</version>',
+    '<version>2.3</version>', '']) {
     assert.throws(() => projectVersion(pom(invalid)), /X\.Y\.Z/);
   }
+});
+
+test('manifests get the version without the development suffix', () => {
+  assert.equal(manifestVersion('2.3.4-SNAPSHOT'), '2.3.4');
+  assert.equal(manifestVersion('2.3.4'), '2.3.4');
 });
 
 test('unsupported targets fail with a clear usage message', () => {

@@ -75,6 +75,12 @@ test('rejects malformed versions before any publication', async () => {
   await assert.rejects(prepareRelease({ ...options, version: '1.6' }), /X\.Y\.Z/);
 });
 
+test('a development version is rejected before contacting AMO or GitHub', async () => {
+  const stub = fetchStub({ amo: () => assert.fail('no AMO lookup expected') });
+  await assert.rejects(prepareRelease({ ...options, version: '1.6.0-SNAPSHOT', fetchImpl: stub.fetchImpl }), /robocza.*-SNAPSHOT/);
+  assert.equal(stub.requests.length, 0);
+});
+
 test('requires AMO credentials', async () => {
   await assert.rejects(prepareRelease({ ...options, amoCredentials: undefined }), /AMO_JWT_SECRET/);
 });
