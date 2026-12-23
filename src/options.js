@@ -4,6 +4,8 @@ const input = document.querySelector('#origin');
 const status = document.querySelector('#status');
 const button = document.querySelector('button');
 
+document.querySelector('#version').textContent = `Wersja ${extensionApi.runtime.getManifest().version} · `;
+
 extensionApi.storage.local.get('origin').then(({ origin }) => {
 	if (origin && !input.value) input.value = origin;
 }).catch(() => { status.textContent = 'Nie udało się odczytać ustawień.'; });
