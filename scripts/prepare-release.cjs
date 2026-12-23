@@ -1,6 +1,6 @@
 const { appendFileSync } = require('node:fs');
 const { createHmac, randomUUID } = require('node:crypto');
-const { assertFirefoxVersion, chromeZipName, missingReleaseAssets } = require('./release.cjs');
+const { assertFirefoxVersion, archiveNames, missingReleaseAssets } = require('./release.cjs');
 
 function amoJwt({ issuer, secret }, now = Date.now) {
   const encode = value => Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -46,7 +46,11 @@ if (require.main === module) {
     repository: process.env.GITHUB_REPOSITORY,
     githubToken: process.env.GH_TOKEN,
   }).then(({ version, state }) => {
-    appendFileSync(process.env.GITHUB_OUTPUT, `version=${version}\npublish=${state === 'new'}\nchrome_zip=${chromeZipName(version)}\n`);
+    const { firefoxZip, firefoxXpi, chromeZip } = archiveNames(version);
+    appendFileSync(process.env.GITHUB_OUTPUT, [
+      `version=${version}`, `publish=${state === 'new'}`,
+      `firefox_zip=${firefoxZip}`, `firefox_xpi=${firefoxXpi}`, `chrome_zip=${chromeZip}`, '',
+    ].join('\n'));
     if (state === 'incomplete') {
       console.log(`::warning::Wersja ${version} jest już w AMO, ale GitHub Release v${version} nie istnieje ` +
         'lub jest niekompletne. Dokończ wydanie według README (Automatyczne wydania) albo podbij wersję.');

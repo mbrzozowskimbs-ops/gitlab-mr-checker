@@ -20,17 +20,13 @@ function setup(selected, answer = false) {
 	form.isConnected = true;
 	form.requestSubmit = () => dispatch('submit');
 	const target = { closest: () => button };
-	const tasks = [];
-	vm.runInNewContext(readFileSync(new URL('../src/guard.js', `file://${__filename}`), 'utf8'), {
+	const source = name => readFileSync(`${__dirname}/../src/${name}`, 'utf8');
+	// Keep the real labels, but answer without rendering the dialog.
+	vm.runInNewContext(`${source('dialog.js')}\nMRGuardUI.ask = ask;\n${source('guard.js')}`, {
 		document: { addEventListener: (name, handler) => { handlers[name] = handler; } },
 		location: { href: 'https://gitlab.example.com/group/project/-/merge_requests/new' },
 		URL,
-		window: { confirm: message => { messages.push(message); return answer; } },
-		MRGuardUI: { ask: async config => {
-			messages.push(JSON.stringify(config));
-			return answer;
-		} },
-		setTimeout: callback => tasks.push(callback),
+		ask: async config => { messages.push(JSON.stringify(config)); return answer; },
 	});
 	function dispatch(type, eventTarget = type === 'submit' ? form : target) {
 		const event = {
@@ -41,7 +37,7 @@ function setup(selected, answer = false) {
 		handlers[type](event);
 		return event;
 	}
-	return { dispatch, messages, form, tasks, button };
+	return { dispatch, messages, form, button };
 }
 
 test('no selected options: save without a question', () => {
@@ -71,7 +67,6 @@ test('confirmation replays click and submit without a second dialog', async () =
 	assert.equal(app.dispatch('click').prevented, true);
 	await new Promise(resolve => setImmediate(resolve));
 	assert.equal(app.messages.length, 1);
-	app.tasks.forEach(callback => callback());
 	app.dispatch('submit');
 	assert.equal(app.messages.length, 2);
 });

@@ -18,6 +18,8 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
       publish: ${{ steps.version.outputs.publish }}
+      firefox_zip: ${{ steps.version.outputs.firefox_zip }}
+      firefox_xpi: ${{ steps.version.outputs.firefox_xpi }}
       chrome_zip: ${{ steps.version.outputs.chrome_zip }}
     steps:
       - name: Check out source
@@ -46,6 +48,8 @@ jobs:
     timeout-minutes: 75
     env:
       VERSION: ${{ needs.check.outputs.version }}
+      FIREFOX_ZIP: ${{ needs.check.outputs.firefox_zip }}
+      FIREFOX_XPI: ${{ needs.check.outputs.firefox_xpi }}
       CHROME_ZIP: ${{ needs.check.outputs.chrome_zip }}
     steps:
       - name: Check out source
@@ -70,7 +74,7 @@ jobs:
           node scripts/build.cjs firefox
           node scripts/build.cjs chrome
           mkdir -p target
-          (cd dist/firefox && zip -qr "../../target/gitlab-mr-checker-$VERSION-firefox.zip" .)
+          (cd dist/firefox && zip -qr "../../target/$FIREFOX_ZIP" .)
           (cd dist/chrome && zip -qr "../../target/$CHROME_ZIP" .)
           node scripts/update-manifest.cjs > target/updates.json
 
@@ -80,7 +84,7 @@ jobs:
         with:
           name: release-packages
           path: |
-            target/gitlab-mr-checker-*-firefox.zip
+            target/${{ env.FIREFOX_ZIP }}
             target/${{ env.CHROME_ZIP }}
             target/updates.json
           if-no-files-found: error
@@ -97,13 +101,13 @@ jobs:
             --artifacts-dir target/amo \
             --channel unlisted \
             --approval-timeout 3600000
-          mv target/amo/*.xpi "target/gitlab-mr-checker-$VERSION-firefox.xpi"
+          mv target/amo/*.xpi "target/$FIREFOX_XPI"
 
       - name: Store signed XPI
         uses: actions/upload-artifact@v4
         with:
           name: release-firefox-xpi
-          path: target/gitlab-mr-checker-*-firefox.xpi
+          path: target/${{ env.FIREFOX_XPI }}
           if-no-files-found: error
 
   github-release:
