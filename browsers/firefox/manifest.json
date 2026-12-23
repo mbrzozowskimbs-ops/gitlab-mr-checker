@@ -1,13 +1,14 @@
 {
 	"manifest_version": 2,
 	"name": "Gitlab MR Checker",
-	"version": "1.4.0",
+	"version": "1.6.0",
 	"author": "Marek Brzozowski",
 	"description": "Sprawdza usuwanie brancha i squash przy zapisie i ręcznym merge MR. Nie obejmuje automatic merge. Autor: Marek Brzozowski.",
 	"browser_specific_settings": {
 		"gecko": {
 			"id": "gitlab-mr-options-guard@local.invalid",
 			"strict_min_version": "142.0",
+			"update_url": "https://github.com/mbrzozowskimbs-ops/gitlab-mr-checker/releases/latest/download/updates.json",
 			"data_collection_permissions": {
 				"required": ["none"]
 			}

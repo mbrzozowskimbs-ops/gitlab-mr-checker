@@ -2,6 +2,10 @@
 
 // Shared by both guards in the extension's isolated content-script world.
 const MRGuardUI = (() => {
+	const labels = {
+		removeBranch: 'Usuń branch źródłowy po merge',
+		squash: 'Scal commity przy merge (squash)',
+	};
 	let active = false;
 
 	function ask({ title, options, warning, confirmLabel }) {
@@ -103,5 +107,5 @@ const MRGuardUI = (() => {
 			cancel.focus();
 		});
 	}
-	return { ask };
+	return { ask, labels };
 })();
