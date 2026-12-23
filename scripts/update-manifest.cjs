@@ -1,10 +1,9 @@
 const firefox = require('../browsers/firefox/manifest.json');
-const { assertFirefoxVersion, firefoxUpdateXpiUrl } = require('./release.cjs');
+const { firefoxUpdateXpiUrl, projectVersion } = require('./release.cjs');
 
-const { version } = firefox;
+const version = projectVersion();
 const { id, strict_min_version } = firefox.browser_specific_settings.gecko;
 
-assertFirefoxVersion(version);
 const manifest = {
   addons: {
     [id]: {

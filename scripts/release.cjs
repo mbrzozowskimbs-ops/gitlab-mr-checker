@@ -1,8 +1,18 @@
+const { readFileSync } = require('node:fs');
+const path = require('node:path');
+
 const firefoxVersionPattern = /^\d+\.\d+\.\d+$/;
 const updateManifestName = 'updates.json';
 
 function assertFirefoxVersion(version) {
-  if (!firefoxVersionPattern.test(version)) throw new Error('Wersja Firefox musi mieć format X.Y.Z.');
+  if (!firefoxVersionPattern.test(version)) throw new Error('Wersja musi mieć format X.Y.Z.');
+}
+
+// pom.xml is the only place that stores the version; builds copy it into the manifests.
+function projectVersion(pom = readFileSync(path.resolve(__dirname, '../pom.xml'), 'utf8')) {
+  const version = pom.match(/<artifactId>gitlab-mr-checker<\/artifactId>\s*<version>([^<]+)<\/version>/)?.[1];
+  assertFirefoxVersion(version);
+  return version;
 }
 
 function archiveNames(version) {
@@ -40,6 +50,6 @@ function firefoxUpdateXpiUrl(repository, version) {
 }
 
 module.exports = {
-  assertFirefoxVersion, firefoxVersionPattern, archiveNames, releaseAssetNames, missingReleaseAssets,
+  assertFirefoxVersion, firefoxVersionPattern, projectVersion, archiveNames, releaseAssetNames, missingReleaseAssets,
   firefoxUpdateManifestUrl, firefoxUpdateXpiUrl,
 };

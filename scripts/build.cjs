@@ -1,6 +1,6 @@
 const { cpSync, mkdirSync, rmSync, writeFileSync } = require('node:fs');
 const path = require('node:path');
-const { firefoxUpdateManifestUrl } = require('./release.cjs');
+const { firefoxUpdateManifestUrl, projectVersion } = require('./release.cjs');
 
 const root = path.resolve(__dirname, '..');
 const targets = ['firefox', 'chrome'];
@@ -15,6 +15,7 @@ const output = path.join(root, 'dist', target);
 const browserSource = path.join(root, 'browsers', target);
 const repository = process.env.GITHUB_REPOSITORY;
 const updateUrl = target === 'firefox' && repository !== undefined ? firefoxUpdateManifestUrl(repository) : undefined;
+const version = projectVersion();
 rmSync(output, { recursive: true, force: true });
 mkdirSync(output, { recursive: true });
 cpSync(path.join(root, 'src'), output, { recursive: true });
@@ -23,10 +24,8 @@ cpSync(browserSource, output, {
   recursive: true,
   filter: source => path.basename(source) !== 'README.md',
 });
-if (updateUrl) {
-  const manifestPath = path.join(output, 'manifest.json');
-  const manifest = require(manifestPath);
-  manifest.browser_specific_settings.gecko.update_url = updateUrl;
-  writeFileSync(manifestPath, `${JSON.stringify(manifest, null, '\t')}\n`);
-}
+const manifestPath = path.join(output, 'manifest.json');
+const manifest = { ...require(manifestPath), version };
+if (updateUrl) manifest.browser_specific_settings.gecko.update_url = updateUrl;
+writeFileSync(manifestPath, `${JSON.stringify(manifest, null, '\t')}\n`);
 console.log(`Gotowe rozszerzenie: ${output}`);
