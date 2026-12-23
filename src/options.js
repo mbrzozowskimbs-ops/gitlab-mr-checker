@@ -5,6 +5,8 @@ const branches = document.querySelector('#branches');
 const status = document.querySelector('#status');
 const button = document.querySelector('button');
 
+document.querySelector('#version').textContent = `Wersja ${extensionApi.runtime.getManifest().version} · `;
+
 extensionApi.storage.local.get(['origin', 'sourceBranches']).then(({ origin, sourceBranches }) => {
 	if (origin && !input.value) input.value = origin;
 	if (!branches.value) branches.value = storedBranchPatterns(sourceBranches).join('\n');

@@ -54,6 +54,7 @@ katalog `dist/chrome/`.
    ładuje dodatek, i rozpakuj tam nową wersję.
 2. Kliknij ↻ przy dodatku na stronie rozszerzeń lub uruchom ponownie przeglądarkę.
 3. Odśwież otwarte karty GitLaba.
+4. Sprawdź numer wersji w stopce strony ustawień dodatku.
 
 Stałe ID z pola [`key` w manifeście](https://developer.chrome.com/docs/extensions/reference/manifest/key)
 pozwala zachować ustawienia i dostęp do domeny podczas aktualizacji. Przy przejściu
@@ -255,6 +256,7 @@ korzystają z `GITHUB_REPOSITORY`. Lokalny build bez tej zmiennej używa adresu 
 Jeśli zainstalowana wersja nie ma ustawienia `gecko.update_url`,
 zainstaluj raz ręcznie podpisany XPI z najnowszego GitHub Release. Przy kolejnym wydaniu
 sprawdź aktualizację w `about:addons` → ⚙ → „Sprawdź dostępność aktualizacji”.
+Zainstalowaną wersję pokazuje stopka strony ustawień dodatku.
 
 Każda wersja musi mieć numer wyższy niż poprzednia wersja w AMO. Workflow publikuje
 paczkę Chromium bez podpisu w GitHub Release. Publikacja w Chrome Web Store jest poza zakresem.
@@ -294,7 +296,7 @@ target/               wyniki Mavena, w tym ZIP (pomijane w Git)
 node --test tests/*.test.cjs
 ```
 
-Testy obejmują konfigurację, uprawnienia, rejestrację skryptów, zapis formularzy,
+Testy obejmują konfigurację, stronę ustawień, uprawnienia, rejestrację skryptów, zapis formularzy,
 ręczny merge i wyjątek dla auto-merge oraz zawartość budowanego rozszerzenia.
 Logika formularzy i merge jest testowana z atrapami DOM i zdarzeń.
 Testy nie zastępują instalacji w przeglądarce i próby na docelowej wersji GitLaba.
