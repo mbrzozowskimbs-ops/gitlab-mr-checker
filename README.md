@@ -143,8 +143,8 @@ mvn verify -Dnode.executable=/pełna/ścieżka/do/node
 ## Pakowanie i podpisywanie
 
 `mvn clean verify` tworzy `dist/firefox/` i `dist/chrome/` oraz archiwa
-`target/gitlab-mr-checker-1.7.0-firefox.zip` i `target/gitlab-mr-checker-1.7.0-chrome.zip`.
-Numer w nazwie pochodzi z `pom.xml`. Każdy ZIP zawiera `manifest.json` bezpośrednio
+`target/gitlab-mr-checker-X.Y.Z-firefox.zip` i `target/gitlab-mr-checker-X.Y.Z-chrome.zip`.
+Numer w nazwie i w manifestach pochodzi z `pom.xml`. Każdy ZIP zawiera `manifest.json` bezpośrednio
 w katalogu głównym, bez testów i dokumentacji.
 
 Przy budowaniu samym Node.js spakuj **zawartość** `dist/firefox/` lub `dist/chrome/`, a nie cały katalog,
@@ -161,8 +161,8 @@ publikacji postępuj według [instrukcji dla Chromium](browsers/chrome/README.md
 ### Automatyczne wydania
 
 Workflow GitHub Actions w `.github/workflows/release.yml` uruchamia się po zmianie
-`main`, np. po merge PR. Najpierw uruchamia testy, które sprawdzają też zgodność numerów
-wersji w `pom.xml` i manifestach. O tym, czy wersja jest nowa, decyduje AMO: workflow
+`main`, np. po merge PR. Najpierw uruchamia testy.
+Numer wersji pochodzi z `pom.xml`. O tym, czy wersja jest nowa, decyduje AMO: workflow
 pyta API AMO z uwierzytelnieniem, bo tylko właściciel widzi wersje niepubliczne.
 
 Dla wersji nieobecnej w AMO workflow buduje ZIP-y dla Firefoksa i Chromium.
@@ -182,9 +182,8 @@ i `AMO_JWT_SECRET` z [poświadczeń API AMO](https://addons.mozilla.org/develope
 Sekrety nie powinny trafiać do plików repozytorium. Są potrzebne także do sprawdzenia
 wersji w AMO, więc bez nich workflow kończy się błędem po testach.
 
-Przed wydaniem ustaw ten sam nowy numer `X.Y.Z` w `pom.xml`,
-`browsers/firefox/manifest.json` i `browsers/chrome/manifest.json` (testy wymagają
-zgodności wszystkich trzech wersji), zatwierdź i zmerguj zmiany do `main`.
+Przed wydaniem ustaw nowy numer `X.Y.Z` w `pom.xml` (budowanie wpisuje go do obu
+manifestów w `dist/`), zatwierdź i zmerguj zmiany do `main`.
 Nie trzeba ręcznie tworzyć ani wypychać taga. Ustaw ochronę `main`, jeśli zmiany mają
 trafiać do niej wyłącznie przez PR: workflow reaguje na każdy push do `main`.
 
@@ -310,7 +309,7 @@ rozszerzenia. Zgodność trzeba potwierdzić na docelowej instancji GitLaba.
   Różnice API przeglądarek trzymaj w `background.js` i `extensionApi`, bez kopiowania logiki MR.
 - Przy zmianie zachowania zaktualizuj odpowiednie testy w `tests/` i opis w README.
 - Uruchom testy i zbuduj rozszerzenie, a zmiany obsługi GitLaba sprawdź też na testowym MR.
-- Przy wydaniu utrzymuj zgodność wersji w `pom.xml` i obu manifestach (sprawdza to test budowania).
+- Numer wersji zmieniaj tylko w `pom.xml`. Nie dodawaj pola `version` do manifestów w `browsers/`.
 - Ikona źródłowa znajduje się w `src/icons/icon.svg`. PNG w rozmiarach 16, 32, 48, 96 i 128 px
   odtwarza `python3 scripts/render-icons.py` (wymagany Pillow). Gotowe PNG są w repozytorium,
   więc zwykłe budowanie nie wymaga Pythona ani Pillow.
