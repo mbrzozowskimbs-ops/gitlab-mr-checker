@@ -1,6 +1,6 @@
 const { appendFileSync } = require('node:fs');
 const { createHmac, randomUUID } = require('node:crypto');
-const { assertFirefoxVersion, archiveNames, missingReleaseAssets } = require('./release.cjs');
+const { assertFirefoxVersion, archiveNames, missingReleaseAssets, projectVersion } = require('./release.cjs');
 
 function amoJwt({ issuer, secret }, now = Date.now) {
   const encode = value => Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -9,7 +9,6 @@ function amoJwt({ issuer, secret }, now = Date.now) {
   return `${unsigned}.${createHmac('sha256', secret).update(unsigned).digest('base64url')}`;
 }
 
-// Matching versions in pom.xml and both manifests are enforced by tests/build.test.cjs, which runs first.
 async function prepareRelease({ version, addonId, amoCredentials, repository, githubToken, fetchImpl = fetch }) {
   assertFirefoxVersion(version);
   if (!addonId || !amoCredentials) throw new Error('Wymagane są ID dodatku, AMO_JWT_ISSUER i AMO_JWT_SECRET.');
@@ -40,7 +39,7 @@ if (require.main === module) {
   const firefox = require('../browsers/firefox/manifest.json');
   const { AMO_JWT_ISSUER: issuer, AMO_JWT_SECRET: secret } = process.env;
   prepareRelease({
-    version: firefox.version,
+    version: projectVersion(),
     addonId: firefox.browser_specific_settings.gecko.id,
     amoCredentials: issuer && secret ? { issuer, secret } : undefined,
     repository: process.env.GITHUB_REPOSITORY,

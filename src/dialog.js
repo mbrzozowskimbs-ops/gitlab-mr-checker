@@ -8,7 +8,7 @@ const MRGuardUI = (() => {
 	};
 	let active = false;
 
-	function ask({ title, options, warning, confirmLabel }) {
+	function ask({ title, options, source, warning, confirmLabel }) {
 		if (active) return Promise.resolve(false);
 		active = true;
 		return new Promise(resolve => {
@@ -32,6 +32,7 @@ const MRGuardUI = (() => {
 				ul { display: grid; gap: 10px; list-style: none; padding: 0; margin: 20px 0; }
 				li { padding: 14px 16px; border: 1px solid #665235; border-radius: 12px;
 					background: #30291f; color: #ffe0a3; font-weight: 600; }
+				.source { overflow-wrap: anywhere; color: #f4f5fa; }
 				.warning { padding: 14px 16px; border-radius: 12px; background: #30291f; color: #ffe0a3; }
 				.actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
 				button { padding: 11px 18px; border: 1px solid #495167; border-radius: 10px;
@@ -92,13 +93,22 @@ const MRGuardUI = (() => {
 			cancel.addEventListener('click', () => finish(false));
 			confirm.addEventListener('click', () => finish(true));
 			dialog.addEventListener('cancel', event => { event.preventDefault(); finish(false); });
+			// GitLab prevents the default action of Escape, so the browser never sends `cancel`.
+			dialog.addEventListener('keydown', event => {
+				if (event.key !== 'Escape') return;
+				event.preventDefault();
+				event.stopPropagation();
+				finish(false);
+			});
 			dialog.addEventListener('click', event => {
 				const rect = dialog.getBoundingClientRect();
 				if (event.target === dialog && (event.clientX < rect.left || event.clientX > rect.right
 					|| event.clientY < rect.top || event.clientY > rect.bottom)) finish(false);
 			});
 			actions.append(cancel, confirm);
-			dialog.append(brand, heading, description, list);
+			dialog.append(brand, heading, description);
+			if (source) dialog.append(element('p', `Branch źródłowy: ${source}`, 'source'));
+			dialog.append(list);
 			if (warning) dialog.append(element('p', warning, 'warning'));
 			dialog.append(actions, element('p', 'Anulowanie pozostawi MR bez zmian. Esc zamyka to okno.', 'note'));
 			root.append(style, dialog);

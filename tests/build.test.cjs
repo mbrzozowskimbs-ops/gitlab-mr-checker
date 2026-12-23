@@ -3,10 +3,18 @@ const assert = require('node:assert/strict');
 const { execFileSync, spawnSync } = require('node:child_process');
 const { readFileSync, readdirSync } = require('node:fs');
 const path = require('node:path');
+const { projectVersion } = require('../scripts/release.cjs');
 
 const root = path.resolve(__dirname, '..');
 const script = path.join(root, 'scripts/build.cjs');
-const sharedFiles = ['guard.js', 'merge-guard.js', 'dialog.js', 'settings.js', 'background.js', 'options.js', 'options.html', 'options.css', 'icons/icon-48.png'];
+const sharedFiles = ['guard.js', 'merge-guard.js', 'dialog.js', 'branches.js', 'settings.js', 'background.js', 'options.js', 'options.html', 'options.css', 'icons/icon-48.png'];
+
+// Source manifests have no version; builds add the one from pom.xml.
+function sourceManifest(browser, version) {
+  const manifest = JSON.parse(readFileSync(path.join(root, `browsers/${browser}/manifest.json`)));
+  assert.equal('version' in manifest, false);
+  return { ...manifest, version };
+}
 
 // Every browser build ships unchanged shared code and leaves development files out.
 function assertSharedAssets(output) {
@@ -18,13 +26,13 @@ function assertSharedAssets(output) {
   }
 }
 
-test('Firefox build contains runtime assets and the original browser manifest', () => {
+test('Firefox build contains runtime assets and the browser manifest with the project version', () => {
   const env = { ...process.env };
   delete env.GITHUB_REPOSITORY;
   execFileSync(process.execPath, [script, 'firefox'], { cwd: root, env });
   const output = path.join(root, 'dist/firefox');
   const manifest = JSON.parse(readFileSync(path.join(output, 'manifest.json')));
-  assert.deepEqual(manifest, JSON.parse(readFileSync(path.join(root, 'browsers/firefox/manifest.json'))));
+  assert.deepEqual(manifest, sourceManifest('firefox', projectVersion()));
   for (const file of manifest.background.scripts) readFileSync(path.join(output, file));
   readFileSync(path.join(output, manifest.options_ui.page));
   for (const file of Object.values(manifest.icons)) readFileSync(path.join(output, file));
@@ -40,6 +48,7 @@ test('Firefox fork build and update manifest use the same release repository and
   const { version } = packaged;
   const { id, update_url, strict_min_version } = packaged.browser_specific_settings.gecko;
   const releaseUrl = `https://github.com/${repository}/releases`;
+  assert.equal(version, projectVersion());
   assert.equal(update_url, `${releaseUrl}/latest/download/updates.json`);
 
   const output = execFileSync(process.execPath, [require.resolve('../scripts/update-manifest.cjs')], {
@@ -62,7 +71,7 @@ test('Chrome build contains shared assets, the MV3 manifest and its service work
   execFileSync(process.execPath, [script, 'chrome'], { cwd: root });
   const output = path.join(root, 'dist/chrome');
   const manifest = JSON.parse(readFileSync(path.join(output, 'manifest.json')));
-  assert.deepEqual(manifest, JSON.parse(readFileSync(path.join(root, 'browsers/chrome/manifest.json'))));
+  assert.deepEqual(manifest, sourceManifest('chrome', projectVersion()));
   assert.equal(manifest.manifest_version, 3);
   const worker = readFileSync(path.join(output, manifest.background.service_worker), 'utf8');
   const imported = worker.match(/importScripts\(([^)]*)\)/)[1].match(/'[^']+'/g).map(name => name.slice(1, -1));
@@ -75,10 +84,14 @@ test('Chrome build contains shared assets, the MV3 manifest and its service work
   assertSharedAssets(output);
 });
 
-test('browser manifests and pom.xml share the release version', () => {
-  const pom = readFileSync(path.join(root, 'pom.xml'), 'utf8').match(/<artifactId>gitlab-mr-checker<\/artifactId>\s*<version>([^<]+)/)[1];
-  for (const browser of ['firefox', 'chrome']) {
-    assert.equal(JSON.parse(readFileSync(path.join(root, `browsers/${browser}/manifest.json`))).version, pom);
+test('the project version comes from pom.xml and must have the X.Y.Z format', () => {
+  const pom = version => `<project><modelVersion>4.0.0</modelVersion>
+    <artifactId>gitlab-mr-checker</artifactId>
+    ${version}
+    <plugin><artifactId>other</artifactId><version>9.9.9</version></plugin></project>`;
+  assert.equal(projectVersion(pom('<version>2.3.4</version>')), '2.3.4');
+  for (const invalid of ['<version>2.3.4-SNAPSHOT</version>', '<version>2.3</version>', '']) {
+    assert.throws(() => projectVersion(pom(invalid)), /X\.Y\.Z/);
   }
 });
 

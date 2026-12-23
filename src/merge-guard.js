@@ -18,6 +18,28 @@
 	const removeContainer = '.js-remove-source-branch-checkbox, [data-testid="delete-source-branch-checkbox"]';
 	const squashContainer = '.js-squash-checkbox, [data-testid="squash-checkbox"]';
 	const replaying = new WeakSet();
+	const loadedMergeRequest = mergeRequestPath();
+
+	function mergeRequestPath() {
+		return location.pathname.match(/^.*\/merge_requests\/\d+(?=\/|$)/)?.[0];
+	}
+
+	// Both elements are in the MR header, outside the merge widget.
+	function sourceBranch() {
+		// After navigation without a reload the header may still describe the previous MR.
+		if (!loadedMergeRequest || mergeRequestPath() !== loadedMergeRequest) return undefined;
+		const copied = [...document.querySelectorAll('.js-source-branch-copy')]
+			.map(button => button.getAttribute('data-clipboard-text'));
+		// The first link is the source branch, the second one the target.
+		const href = document.querySelector('a.ref-container')?.getAttribute('href');
+		if (!copied.length || !href) return undefined;
+		try {
+			const linked = decodeURIComponent(new URL(href, location.href).pathname).split('/-/tree/').slice(1).join('/-/tree/');
+			return MRGuardBranches.agreed([...copied, linked]);
+		} catch {
+			return undefined;
+		}
+	}
 
 	function checkboxes(widget) {
 		return [...(widget?.querySelectorAll('input[type="checkbox"]') || [])];
@@ -45,6 +67,8 @@
 		// Dropdown items may be rendered outside the widget by a portal.
 		const widget = control.closest(widgets) || document.querySelector(widgets);
 		if (isAutomaticMerge(control, widget)) return;
+		const source = sourceBranch();
+		if (!MRGuardBranches.needsCheck(source)) return;
 		const inputs = checkboxes(widget);
 		const options = new Set();
 		let recognized = false;
@@ -67,17 +91,23 @@
 		const page = location.pathname;
 		const states = inputs.map(input => input.checked);
 		MRGuardUI.ask({
-			title: 'Kontynuować merge?', options: [...options], confirmLabel: 'Kontynuuj merge',
-			warning: recognized ? undefined
-				: 'Nie udało się odczytać opcji merge. Sprawdź usuwanie brancha i squash w panelu GitLaba.',
+			title: 'Kontynuować merge?', options: [...options], source, confirmLabel: 'Kontynuuj merge',
+			warning: [
+				MRGuardBranches.warning(source),
+				recognized ? undefined
+					: 'Nie udało się odczytać opcji merge. Sprawdź usuwanie brancha i squash w panelu GitLaba.',
+			].filter(Boolean).join(' ') || undefined,
 		}).then(confirmed => {
 			if (!confirmed || !control.isConnected || page !== location.pathname) return;
 			const currentInputs = checkboxes(widget);
-			const unchanged = currentInputs.length === inputs.length
+			const unchanged = sourceBranch() === source
+				&& currentInputs.length === inputs.length
 				&& currentInputs.every((input, index) => input === inputs[index] && input.checked === states[index]);
-			// A rerender or changed checkbox must be confirmed again.
+			// A rerender, changed checkbox or source branch must be confirmed again.
 			if (unchanged) replaying.add(control);
-			try { control.click(); } finally { replaying.delete(control); }
+			// Dropdown items carry the test id on <li>, but GitLab handles clicks on the inner button.
+			const trigger = control.querySelector('button') || control;
+			try { trigger.click(); } finally { replaying.delete(control); }
 		});
 	}, true);
 })();
