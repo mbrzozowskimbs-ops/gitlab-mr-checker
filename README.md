@@ -171,7 +171,8 @@ mvn verify -Dnode.executable=/pełna/ścieżka/do/node
 
 `mvn clean verify` tworzy `dist/firefox/` i `dist/chrome/` oraz archiwa
 `target/gitlab-mr-checker-X.Y.Z-firefox.zip` i `target/gitlab-mr-checker-X.Y.Z-chrome.zip`.
-Numer w nazwie i w manifestach pochodzi z `pom.xml`. Każdy ZIP zawiera `manifest.json` bezpośrednio
+Numer w nazwie i w manifestach pochodzi z `pom.xml`. Wersja robocza `X.Y.Z-SNAPSHOT` zachowuje dopisek
+w nazwach ZIP-ów, ale manifesty i stopka strony ustawień pokazują samo `X.Y.Z`. Każdy ZIP zawiera `manifest.json` bezpośrednio
 w katalogu głównym, bez testów i dokumentacji.
 
 Przy budowaniu samym Node.js spakuj **zawartość** `dist/firefox/` lub `dist/chrome/`, a nie cały katalog,
@@ -209,8 +210,12 @@ i `AMO_JWT_SECRET` z [poświadczeń API AMO](https://addons.mozilla.org/develope
 Sekrety nie powinny trafiać do plików repozytorium. Są potrzebne także do sprawdzenia
 wersji w AMO, więc bez nich workflow kończy się błędem po testach.
 
-Przed wydaniem ustaw nowy numer `X.Y.Z` w `pom.xml` (budowanie wpisuje go do obu
-manifestów w `dist/`), zatwierdź i zmerguj zmiany do `main`.
+Na `develop` używaj wersji roboczej, np. `1.8.0-SNAPSHOT`. Kolejność wydania:
+
+1. Na `develop` usuń `-SNAPSHOT` z wersji w `pom.xml` (budowanie wpisuje numer do obu manifestów w `dist/`).
+2. Zmerguj `develop` do `main`. Wersja z `-SNAPSHOT` na `main` kończy workflow błędem, zanim cokolwiek trafi do AMO.
+3. Po wydaniu ustaw na `develop` następną wersję roboczą, np. `1.9.0-SNAPSHOT`.
+
 Nie trzeba ręcznie tworzyć ani wypychać taga. Ustaw ochronę `main`, jeśli zmiany mają
 trafiać do niej wyłącznie przez PR: workflow reaguje na każdy push do `main`.
 
@@ -342,7 +347,7 @@ rozszerzenia. Zgodność trzeba potwierdzić na docelowej instancji GitLaba.
   Różnice API przeglądarek trzymaj w `background.js` i `extensionApi`, bez kopiowania logiki MR.
 - Przy zmianie zachowania zaktualizuj odpowiednie testy w `tests/` i opis w README.
 - Uruchom testy i zbuduj rozszerzenie, a zmiany obsługi GitLaba sprawdź też na testowym MR.
-- Numer wersji zmieniaj tylko w `pom.xml`. Nie dodawaj pola `version` do manifestów w `browsers/`.
+- Numer wersji (`X.Y.Z` lub robocze `X.Y.Z-SNAPSHOT`) zmieniaj tylko w `pom.xml`. Nie dodawaj pola `version` do manifestów w `browsers/`.
 - Ikona źródłowa znajduje się w `src/icons/icon.svg`. PNG w rozmiarach 16, 32, 48, 96 i 128 px
   odtwarza `python3 scripts/render-icons.py` (wymagany Pillow). Gotowe PNG są w repozytorium,
   więc zwykłe budowanie nie wymaga Pythona ani Pillow.
