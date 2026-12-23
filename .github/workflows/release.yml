@@ -23,10 +23,10 @@ jobs:
       chrome_zip: ${{ steps.version.outputs.chrome_zip }}
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '22'
 
@@ -53,10 +53,10 @@ jobs:
       CHROME_ZIP: ${{ needs.check.outputs.chrome_zip }}
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '22'
 
@@ -80,7 +80,7 @@ jobs:
 
       # Store both ZIPs before signing so they are available for manual recovery.
       - name: Store release packages
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: release-packages
           path: |
@@ -104,7 +104,7 @@ jobs:
           mv target/amo/*.xpi "target/$FIREFOX_XPI"
 
       - name: Store signed XPI
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: release-firefox-xpi
           path: target/${{ env.FIREFOX_XPI }}
@@ -117,17 +117,17 @@ jobs:
       contents: write
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '22'
 
       - name: Download release packages and signed XPI
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: release-*
           merge-multiple: true
