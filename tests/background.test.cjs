@@ -7,7 +7,7 @@ const vm = require('node:vm');
 function persistedGuard(overrides = {}) {
 	return {
 		id: 'mr-guard', matches: ['https://gitlab.example.com/*'],
-		js: ['dialog.js', 'guard.js', 'merge-guard.js'], runAt: 'document_start', ...overrides,
+		js: ['settings.js', 'branches.js', 'dialog.js', 'guard.js', 'merge-guard.js'], runAt: 'document_start', ...overrides,
 	};
 }
 
@@ -70,7 +70,7 @@ test('startup restores protection only for the locally saved host', async () => 
 	const { state } = await setup('https://gitlab.example.com');
 	assert.equal(state.registrations.length, 1);
 	assert.equal(state.registrations[0].matches[0], 'https://gitlab.example.com/*');
-	assert.deepEqual(Array.from(state.registrations[0].js, script => script.file), ['dialog.js', 'guard.js', 'merge-guard.js']);
+	assert.deepEqual(Array.from(state.registrations[0].js, script => script.file), ['settings.js', 'branches.js', 'dialog.js', 'guard.js', 'merge-guard.js']);
 });
 
 test('missing host permission leaves protection disabled', async () => {
@@ -118,7 +118,7 @@ test('Chrome startup registers persistent protection for the saved host', async 
 	assert.equal(state.registered.length, 1);
 	assert.equal(state.registered[0].id, 'mr-guard');
 	assert.equal(state.registered[0].matches[0], 'https://gitlab.example.com/*');
-	assert.deepEqual(Array.from(state.registered[0].js), ['dialog.js', 'guard.js', 'merge-guard.js']);
+	assert.deepEqual(Array.from(state.registered[0].js), ['settings.js', 'branches.js', 'dialog.js', 'guard.js', 'merge-guard.js']);
 	assert.equal(state.registered[0].runAt, 'document_start');
 });
 
@@ -141,7 +141,7 @@ test('Chrome replaces a persisted registration with outdated scripts', async () 
 	const outdated = persistedGuard({ js: ['guard.js'] });
 	const { state } = await setup('https://gitlab.example.com', true, { chrome: true, registered: [outdated] });
 	assert.equal(state.removed, 1);
-	assert.deepEqual(Array.from(state.registered[0].js), ['dialog.js', 'guard.js', 'merge-guard.js']);
+	assert.deepEqual(Array.from(state.registered[0].js), ['settings.js', 'branches.js', 'dialog.js', 'guard.js', 'merge-guard.js']);
 });
 
 test('Chrome removes persisted protection when no address is saved', async () => {

@@ -18,3 +18,13 @@ for (const value of ['http://example.com', 'https://user:secret@example.com',
 		assert.throws(() => vm.runInContext('gitlabOrigin(value)', context));
 	});
 }
+
+test('branch list ignores blank lines, surrounding spaces and duplicates', () => {
+	context.value = ' main \r\n\n  release/*\nmain\n';
+	assert.deepEqual(Array.from(vm.runInContext('branchPatterns(value)', context)), ['main', 'release/*']);
+});
+
+test('an empty branch list is rejected', () => {
+	context.value = ' \n\n ';
+	assert.throws(() => vm.runInContext('branchPatterns(value)', context), /co najmniej jeden/);
+});

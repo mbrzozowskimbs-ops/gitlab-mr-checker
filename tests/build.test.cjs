@@ -7,7 +7,7 @@ const { projectVersion } = require('../scripts/release.cjs');
 
 const root = path.resolve(__dirname, '..');
 const script = path.join(root, 'scripts/build.cjs');
-const sharedFiles = ['guard.js', 'merge-guard.js', 'dialog.js', 'settings.js', 'background.js', 'options.js', 'options.html', 'options.css', 'icons/icon-48.png'];
+const sharedFiles = ['guard.js', 'merge-guard.js', 'dialog.js', 'branches.js', 'settings.js', 'background.js', 'options.js', 'options.html', 'options.css', 'icons/icon-48.png'];
 
 // Source manifests have no version; builds add the one from pom.xml.
 function sourceManifest(browser, version) {

@@ -16,3 +16,17 @@ function gitlabOrigin(value) {
 	}
 	return url.origin;
 }
+
+const allBranches = '*';
+
+function branchPatterns(text) {
+	const patterns = [...new Set(text.split('\n').map(line => line.trim()).filter(Boolean))];
+	if (!patterns.length) throw new Error('Podaj co najmniej jeden branch źródłowy. * oznacza wszystkie branche.');
+	return patterns;
+}
+
+// Missing or damaged settings protect every branch.
+function storedBranchPatterns(value) {
+	return Array.isArray(value) && value.length
+		&& value.every(pattern => typeof pattern === 'string' && pattern.trim()) ? value : [allBranches];
+}
